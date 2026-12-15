@@ -26,7 +26,7 @@ const pages = [
   'Movimentações',
   'Funcionários',
   'Salas e ambientes',
-  'Cadastro de chaves',
+  'Gerenciar chaves',
   'Ocorrências',
   'Relatórios',
   'Usuários e permissões',
@@ -378,7 +378,17 @@ export default function Admin() {
       }
     }
     if (p === 4)
-      return { ...base, Tipo: x.kind, Local: x.location, Status: active }
+      return {
+        ...base,
+        Chaves:
+          d.keys
+            .filter((k) => k.room === x.code)
+            .map((k) => k.code)
+            .join(', ') || 'Sem chave',
+        Tipo: x.kind,
+        Local: x.location,
+        Status: active,
+      }
     if (p === 5)
       return { ...base, Ambiente: x.place, Posição: x.slot, Estado: x.state }
     if (p === 6)
@@ -706,6 +716,36 @@ export default function Admin() {
                     <option key={x}>{x}</option>
                   ))}
                 </datalist>
+                {p === 4 && !d.keys.some((k) => k.room === row.code) && (
+                  <>
+                    <label className="option">
+                      <input
+                        type="checkbox"
+                        name="firstKey"
+                        defaultChecked={!modal.edit}
+                        onChange={(e) =>
+                          O({ ...modal, firstKey: e.target.checked })
+                        }
+                      />
+                      Criar a chave principal ao salvar
+                    </label>
+                    {(modal.firstKey ?? !modal.edit) && (
+                      <>
+                        <label>
+                          Código da chave (opcional)
+                          <input
+                            name="keyCode"
+                            placeholder="Usar o código da sala"
+                          />
+                        </label>
+                        <label>
+                          Posição no claviculário (opcional)
+                          <input name="keySlot" />
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
                 <button disabled={busy}>Salvar</button>
               </form>
             )}

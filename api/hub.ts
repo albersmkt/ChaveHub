@@ -321,6 +321,28 @@ export default async function handler(
         )
           await sql`insert into incidents(key,kind,notes,actor) values(${data.code},${data.state},${data.notes},${actor})`
         await log(t + '/' + data[id], old, data)
+        if (t === 'rooms' && r.firstKey === 'on') {
+          const key = {
+            code: str(r.keyCode) || data.code,
+            room: data.code,
+            name: 'Principal',
+            slot: str(r.keySlot),
+            kind: 'Principal',
+            state: 'Disponível',
+            notes: '',
+          }
+          check(
+            !(await sql`select 1 from keys where room=${data.code}`).length,
+            'Este ambiente já tem uma chave. Atualize o cadastro.',
+          )
+          const created =
+            await sql`insert into keys ${sql(key)} on conflict (code) do nothing returning code`
+          check(
+            created.length,
+            'Código de chave já usado. Informe outro código ou desmarque a criação da chave.',
+          )
+          await log('keys/' + key.code, null, key)
+        }
       }
       return {}
     })

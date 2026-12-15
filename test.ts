@@ -67,6 +67,26 @@ test('Fluxo completo em banco isolado', async (ctx) => {
       await save('keys', { code, name: code, room: 'R', state: 'Disponível' }),
       {},
     )
+  const room = { code: 'A', name: 'Laboratório', active: false, firstKey: 'on' }
+  assert.match((await save('rooms', room)).error, /Código de chave/)
+  assert.deepEqual(await save('rooms', { ...room, keyCode: 'LAB' }), {})
+  assert.deepEqual(
+    await save('rooms', { ...room, code: 'C', keySlot: '09' }),
+    {},
+  )
+  const saved = await api('dashboard')
+  assert.equal(saved.keys.find((k) => k.code === 'C').slot, '09')
+  assert.equal(saved.keys.find((k) => k.code === 'LAB').room, 'A')
+  assert.equal(saved.logs[0].entity, 'keys/C')
+  assert.ok(
+    (
+      await api('save', {
+        table: 'rooms',
+        edit: true,
+        row: { ...room, code: 'C', keyCode: 'D' },
+      })
+    ).error,
+  )
   const out = { code: '00001', direction: 'out', items: [{ code: 'A' }] }
   assert.ok((await api('identify', { ...out, code: '123' })).error)
   assert.equal((await api('identify', out)).options.length, 2)
