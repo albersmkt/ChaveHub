@@ -89,7 +89,6 @@ const labels = {
   password: 'Senha (12+ caracteres)',
   grace: 'Tolerância (min)',
   deadline: 'Limite diário',
-  secure: 'Exigir PIN',
 }
 const states = [
   'Disponível',
@@ -253,20 +252,17 @@ function Config({ d, run }) {
         run('config', { row: r, shifts })
       }}
     >
-      {['minutes', 'grace', 'deadline', 'secure'].map((k) => (
+      {['minutes', 'grace', 'deadline'].map((k) => (
         <label key={k}>
           {labels[k]}
           <input
-            required={k !== 'secure'}
-            type={
-              k === 'deadline' ? 'time' : k === 'secure' ? 'checkbox' : 'number'
-            }
-            checked={!!r[k]}
+            required
+            type={k === 'deadline' ? 'time' : 'number'}
             value={String(r[k])}
             onChange={(e) =>
               R({
                 ...r,
-                [k]: k === 'secure' ? e.target.checked : e.target.value,
+                [k]: e.target.value,
               })
             }
           />
@@ -293,9 +289,11 @@ function Config({ d, run }) {
         </div>
       ))}
       <button>Salvar configurações</button>
-      <a download="ChaveHub.png" href={qr}>
-        <img src={qr} alt="QR Code do portal" /> Baixar QR Code do portal
-      </a>
+      {qr && (
+        <a download="ChaveHub.png" href={qr}>
+          <img src={qr} alt="QR Code do portal" /> Baixar QR Code do portal
+        </a>
+      )}
     </form>
   )
 }
@@ -333,14 +331,12 @@ export default function Admin() {
     E('')
     M('')
     try {
-      const result = await api(action, data)
+      await api(action, data)
       if (action === 'logout') {
         location.assign('/')
         return
       }
       O(null)
-      if (result.activation)
-        alert('Código de ativação válido por 15 minutos: ' + result.activation)
       if (action !== 'login') M('Operação concluída.')
       await refresh()
     } catch (e: any) {
@@ -656,18 +652,6 @@ export default function Admin() {
                             }
                           >
                             Histórico
-                          </button>
-                        )}
-                        {p === 3 && (
-                          <button
-                            className="link"
-                            onClick={() =>
-                              confirm(
-                                'Invalidar PIN e emitir código de ativação?',
-                              ) && run('reset', { code: found[i].code })
-                            }
-                          >
-                            Redefinir PIN
                           </button>
                         )}
                       </>

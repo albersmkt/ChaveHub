@@ -49,11 +49,11 @@ export default async function handler(
       }
       b = JSON.parse(raw)
     }
-    const { action: a, code, pin = '', row: r, table: t } = b
+    const { action: a, code, row: r, table: t } = b
     const token = digest(
       req.headers.cookie?.match(/(?:^|; )ch=([a-f0-9]+)/)?.[1] || '',
     )
-    if (['login', 'identify', 'move', 'pin'].includes(a)) {
+    if (['login', 'identify', 'move'].includes(a)) {
       const ip = process.env.VERCEL
         ? req.headers['x-vercel-forwarded-for'] ||
           req.headers['x-forwarded-for']
@@ -65,8 +65,8 @@ export default async function handler(
     const result = await db.begin(async (sql: any) => {
       await sql`set local search_path=chavehub`
       await sql`set local time zone 'America/Sao_Paulo'`
-      const [cfg] = await sql`select * from settings`
-      if (a === 'mode') return { secure: cfg.secure }
+      const [cfg] = await sql`select minutes,grace,deadline from settings`
+      if (a === 'mode') return { secure: false }
       if (a === 'login') {
         const [user] =
           await sql`select * from admin_users where email=${str(b.email).toLowerCase()} and active`
@@ -128,31 +128,15 @@ export default async function handler(
         await log('Movimento ' + movement.id, null, movement, purpose)
         return { success: true }
       }
-      if (['identify', 'move', 'pin'].includes(a)) {
+      if (['identify', 'move'].includes(a)) {
         check(typeof code === 'string' && /^\d{5}$/.test(code), deny)
         const [e] =
-          await sql`select *,expires>now() as fresh from employees where code=${code} and active for update`
+          await sql`select code,name from employees where code=${code} and active for update`
         if (b.assisted) {
           check(operate && e, deny)
         } else {
           actor = code
-          if (cfg.secure)
-            check(
-              valid(str(pin), a === 'pin' && e?.fresh ? e.activation : e?.pin),
-              deny,
-            )
           check(e, deny)
-        }
-        if (a === 'pin') {
-          check(
-            cfg.secure &&
-              !b.assisted &&
-              /^\d{6}$/.test(str(b.next)) &&
-              b.next !== pin,
-          )
-          await sql`update employees set pin=${hash(b.next)},activation=null,expires=null where code=${code}`
-          await log(code, null, 'PIN alterado')
-          return {}
         }
         const back = b.direction === 'back'
         check(back || b.direction === 'out')
@@ -254,16 +238,6 @@ export default async function handler(
         await log('rooms/' + code, { room, keys }, null)
         return {}
       }
-      if (a === 'reset') {
-        const activation = randomBytes(8).toString('hex')
-        check(
-          (
-            await sql`update employees set activation=${hash(activation)},pin=null,expires=now()+interval '15 minutes' where code=${code} returning code`
-          ).length,
-        )
-        await log(code, null, 'Ativação emitida')
-        return { activation }
-      }
       if (a === 'adjust') {
         check(str(b.reason) && ['extend', 'close', 'correct'].includes(b.op))
         const [old] =
@@ -316,7 +290,7 @@ export default async function handler(
           'Turnos sobrepostos.',
         )
         const [newCfg] =
-          await sql`update settings set ${sql(pick(r, 'secure minutes grace deadline'))} returning *`
+          await sql`update settings set ${sql(pick(r, 'minutes grace deadline'))} returning minutes,grace,deadline`
         await log(
           'Configurações',
           { cfg, before },

@@ -137,29 +137,16 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     await api('config', { row: { ...d.cfg, secure: true }, shifts: d.shifts }),
     {},
   )
-  assert.ok((await api('identify', out)).error)
-  const { activation } = await api('reset', { code: out.code })
-  assert.deepEqual(
-    await api('pin', { code: out.code, pin: activation, next: '654321' }),
-    {},
-  )
-  assert.equal(
-    (await api('identify', { ...out, pin: '654321' })).options.length,
-    2,
-  )
+  assert.equal((await api('mode')).secure, false)
+  assert.ok((await api('reset', { code: out.code })).error)
+  assert.ok((await api('pin', { code: out.code })).error)
+  assert.equal((await api('identify', out, false)).options.length, 2)
   const seed = () => execFileSync('node', ['--import', 'tsx', 'seed.ts'])
   seed()
   const samples = (await api('dashboard')).employees.filter(
     (e) => e.sector === 'Testes',
   )
   assert.equal(samples.length, 3)
-  assert.ok(
-    (await api('identify', { code: samples[0].code, direction: 'out' })).error,
-  )
-  assert.deepEqual(
-    await api('config', { row: { ...d.cfg, secure: false }, shifts: d.shifts }),
-    {},
-  )
   for (const { code, name } of samples) {
     assert.match(code, /^[0-9]{5}$/)
     const data = { code, direction: 'out', items: [{ code: '1' }] }
@@ -223,7 +210,7 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   assert.ok(audit.some((x) => x.title === 'Devolução'))
   assert.ok(!JSON.stringify(audit).includes('undefined'))
   const numbers = Array.from({ length: 29 }, (_, i) => String(i + 1))
-  const options = (await api('identify', { ...out, pin: '654321' })).options
+  const options = (await api('identify', out)).options
   assert.deepEqual(
     options.slice(0, 29).map((x) => x.code),
     numbers,

@@ -11,9 +11,9 @@ Portal do funcionário em `/` e administração em `/admin`. React, TypeScript, 
 3. Em **Environment Variables**, no ambiente **Production**, defina `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (senha única e forte com pelo menos 12 caracteres) e `CHAVEHUB_SETUP=1`. Nunca use prefixo VITE_ para esses valores. Mantenha os previews isolados da produção.
 4. Clique em **Deploy**. No build de produção, a opção de instalação executa `schema.sql` e cria o primeiro superadministrador. Repetir a instalação preserva cadastros e senhas existentes. Se preferir, rode `npm run setup` fora da Vercel com as três variáveis correspondentes e omita CHAVEHUB_SETUP.
 5. Entre em `/admin`. Remova `CHAVEHUB_SETUP`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` das variáveis da Vercel. Mantenha `DATABASE_URL`. Para reduzir privilégios, crie o usuário de banco `chavehub_app` pelo provedor, aplique `privileges.sql` como proprietário e use a URL desse usuário no runtime. Prefira o pool do provedor. Faça novo deploy e verifique o login. Para futuras migrações, use a conexão do proprietário em ambiente seguro.
-6. Cadastre os funcionários individualmente ou pelo modelo CSV, depois os ambientes. Ao salvar uma sala nova, a opção marcada cria a chave principal com o código da sala ou um código personalizado. Para salas sem chave, ative a opção ao editar. Use Gerenciar chaves para cópias e manutenção. Crie usuários administrativos pessoais com o menor perfil necessário. Configure horários e emita os códigos individuais em Funcionários → Redefinir PIN. Entregue-os por canal privado. Habilite o modo seguro em Configurações e teste retirada e devolução com uma chave de homologação. Baixe o QR Code no domínio definitivo. O funcionário pode instalar o portal pelo menu do navegador.
+6. Cadastre os funcionários individualmente ou pelo modelo CSV, depois os ambientes. Ao salvar uma sala nova, a opção marcada cria a chave principal com o código da sala ou um código personalizado. Para salas sem chave, ative a opção ao editar. Use Gerenciar chaves para cópias e manutenção. Crie usuários administrativos pessoais com o menor perfil necessário. Configure horários e teste retirada e devolução com uma chave de homologação. Baixe o QR Code no domínio definitivo. O funcionário pode instalar o portal pelo menu do navegador.
 
-O modo inicial simplificado aceita apenas a matrícula. Essa identificação pode ser adivinhada. Restrinja o acesso durante a configuração e use PIN para exposição à internet. O código de ativação dura 15 minutos. Uma redefinição invalida o PIN antigo. Senhas e PINs usam scrypt com salt aleatório. Sessões administrativas expiram em oito horas. O limite compartilhado por IP é de 45 tentativas por minuto. Avalie a capacidade se todos os aparelhos usam a mesma rede.
+O portal aceita somente o registro funcional de cinco dígitos. Quem souber o número de um funcionário ativo poderá registrar movimentações em nome dele. Recomenda-se restringir o acesso à rede da unidade. As senhas administrativas usam scrypt com salt aleatório. Sessões administrativas expiram em oito horas. O limite compartilhado por IP é de 45 tentativas por minuto. Avalie a capacidade se todos os aparelhos usam a mesma rede.
 
 ## Desenvolvimento local
 
@@ -43,7 +43,7 @@ Gestores e superadministradores podem excluir uma sala e todas as suas chaves em
 
 ## Teste do portal
 
-A carga inicial também cria uma única vez três docentes fictícios ativos. No painel, pesquise por Teste em Funcionários e consulte a coluna Registro. Os números de cinco dígitos são gerados separadamente em cada banco. O modo simplificado aceita o registro sozinho. O modo seguro mantém a exigência de PIN. Após devolver as chaves de teste, edite os três cadastros e desmarque Ativo. Novos deploys preservam a inativação.
+A carga inicial também cria uma única vez três docentes fictícios ativos. No painel, pesquise por Teste em Funcionários e consulte a coluna Registro. Os números de cinco dígitos são gerados separadamente em cada banco. Após devolver as chaves de teste, edite os três cadastros e desmarque Ativo. Novos deploys preservam a inativação.
 
 ## Devolução pendente
 

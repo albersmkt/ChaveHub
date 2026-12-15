@@ -12,7 +12,6 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   Building2,
-  ShieldCheck,
 } from 'lucide-react'
 import { api, Logo, ThemeButton } from './common'
 import '@fontsource-variable/inter/index.css'
@@ -56,38 +55,25 @@ function Card({ back = false, choose }) {
 export function Flow({ direction, exit, assisted = false }) {
   const [step, set] = state(0),
     [code, C] = state(''),
-    [pin, P] = state(''),
-    [next, N] = state(''),
-    [secure, S] = state(false),
     [user, U] = state<any>({}),
     [items, I] = state<any[]>([]),
     [error, E] = state(''),
     [busy, B] = state(false),
     [query, Q] = state('')
   const back = direction === 'back',
-    change = direction === 'pin',
     verb = back ? 'Devolução' : 'Retirada'
-  useEffect(() => {
-    if (!assisted)
-      api('mode')
-        .then((r) => S(r.secure))
-        .catch((e) => E(e.message))
-  }, [])
   async function submit(e) {
     e.preventDefault()
     if (busy || (step > 0 && !items.length)) return
     E('')
     B(true)
     try {
-      const data = { direction, code, pin, next, assisted, items }
+      const data = { direction, code, assisted, items }
       if (!navigator.onLine)
         throw Error(
           'Sem conexão. Movimentação não registrada. Tente novamente quando a conexão voltar.',
         )
-      if (change) {
-        await api('pin', data)
-        set(3)
-      } else if (!step) {
+      if (!step) {
         U(await api('identify', data))
         set(1)
       } else if (step === 1) set(2)
@@ -126,9 +112,7 @@ export function Flow({ direction, exit, assisted = false }) {
       {step === 3 ? (
         <>
           <CheckCircle2 size={52} color="#16a34a" />
-          <h2>
-            {change ? 'PIN atualizado!' : verb + ' registrada com sucesso!'}
-          </h2>
+          <h2>{verb + ' registrada com sucesso!'}</h2>
           <button type="button" onClick={exit}>
             Concluir
           </button>
@@ -153,11 +137,7 @@ export function Flow({ direction, exit, assisted = false }) {
             <ArrowLeft /> Voltar
           </button>
           <h2 ref={heading} tabIndex={-1}>
-            {change
-              ? 'Ativar ou alterar PIN'
-              : back
-                ? 'Devolver chave'
-                : 'Retirar chave'}
+            {back ? 'Devolver chave' : 'Retirar chave'}
           </h2>
           {!step ? (
             <>
@@ -175,30 +155,6 @@ export function Flow({ direction, exit, assisted = false }) {
                   onChange={(e) => C(e.target.value.replace(/\D/g, ''))}
                 />
               </label>
-              {(secure || change) && (
-                <label>
-                  {change ? 'Código de ativação ou PIN atual' : 'PIN pessoal'}
-                  <input
-                    required
-                    type="password"
-                    value={pin}
-                    onChange={(e) => P(e.target.value)}
-                  />
-                </label>
-              )}
-              {change && (
-                <label>
-                  Novo PIN de 6 dígitos
-                  <input
-                    required
-                    type="password"
-                    pattern="[0-9]{6}"
-                    inputMode="numeric"
-                    value={next}
-                    onChange={(e) => N(e.target.value)}
-                  />
-                </label>
-              )}
             </>
           ) : (
             <>
@@ -284,13 +240,11 @@ export function Flow({ direction, exit, assisted = false }) {
             <button disabled={busy || (step > 0 && !items.length)}>
               {busy
                 ? 'Aguarde…'
-                : change
-                  ? 'Salvar PIN'
-                  : step === 2
-                    ? 'Confirmar ' + verb.toLowerCase()
-                    : step === 1
-                      ? 'Revisar ' + verb.toLowerCase()
-                      : 'Continuar'}
+                : step === 2
+                  ? 'Confirmar ' + verb.toLowerCase()
+                  : step === 1
+                    ? 'Revisar ' + verb.toLowerCase()
+                    : 'Continuar'}
               <ArrowRight />
             </button>
           </div>
@@ -301,13 +255,12 @@ export function Flow({ direction, exit, assisted = false }) {
 }
 function Portal() {
   const [dir, D] = state(''),
-    [online, O] = state(navigator.onLine),
-    [secure, S] = state(false)
+    [online, O] = state(navigator.onLine)
   useEffect(() => {
     window.ononline = () => O(true)
     window.onoffline = () => O(false)
     api('mode')
-      .then((x) => S(x.secure))
+      .then(() => O(true))
       .catch(() => O(false))
   }, [dir])
   return (
@@ -345,11 +298,6 @@ function Portal() {
                 Em caso de dúvida, procure o setor de Patrimônio.
               </p>
             </details>
-            {secure && (
-              <button className="link" onClick={() => D('pin')}>
-                <ShieldCheck /> Ativar ou alterar PIN
-              </button>
-            )}
           </section>
         )}
       </main>
