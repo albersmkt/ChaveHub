@@ -369,3 +369,34 @@ aside button svg {
     font-size: 16px;
   }
 }
+.auditEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 30%);
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.auditEntry p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.auditEntry > div + div,
+.auditEntry > div + div p,
+.auditEntry details p {
+  font-size: 14px;
+  opacity: 0.9;
+}
+.auditEntry summary {
+  display: list-item;
+  padding: 8px 0 0;
+  list-style: revert;
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .auditEntry {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}

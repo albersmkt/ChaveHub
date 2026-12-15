@@ -244,9 +244,11 @@ export default async function handler(
           ;[changed] =
             await sql`update transactions set due=greatest(now(),due)+make_interval(mins=>${b.minutes}) where id=${b.id} returning *`
         } else if (b.op === 'close') {
-          check(!old.finished)
+          check(!old.finished, 'Esta devolução já foi registrada.')
+          check(b.received === 'yes', 'Confirme o recebimento da chave física.')
           ;[changed] =
-            await sql`update transactions set finished=now(), returned_by=(select code from employees where active and code=${code}) where id=${b.id} returning *`
+            await sql`update transactions t set finished=now(), returned_by=e.code from employees e where t.id=${b.id} and e.code=${code} and (e.active or e.code=t.employee) returning t.*`
+          check(changed, 'Selecione quem entregou a chave.')
         } else {
           check(root, deny)
           ;[changed] =

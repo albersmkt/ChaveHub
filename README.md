@@ -44,3 +44,7 @@ Gestores e superadministradores podem excluir uma sala e todas as suas chaves em
 ## Teste do portal
 
 A carga inicial também cria uma única vez três docentes fictícios ativos. No painel, pesquise por Teste em Funcionários e consulte a coluna Registro. Os números de cinco dígitos são gerados separadamente em cada banco. O modo simplificado aceita o registro sozinho. O modo seguro mantém a exigência de PIN. Após devolver as chaves de teste, edite os três cadastros e desmarque Ativo. Novos deploys preservam a inativação.
+
+## Devolução pendente
+
+Em Monitoramento de chaves, selecione a sala. Se a chave continua com o funcionário, solicite a entrega e mantenha a retirada aberta. Registre uma ocorrência se necessário. Use Prorrogar prazo apenas se houver autorização. Se o Patrimônio já recebeu a chave, gestores e superadministradores podem selecionar Registrar devolução, conferir quem a entregou e justificar o registro. O horário gravado é o do registro no sistema. Inclua na justificativa o horário real se conhecido. Em Auditoria, o superadministrador pode pesquisar o nome, a sala ou a justificativa e consultar os detalhes da operação.

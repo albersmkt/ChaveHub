@@ -1,3 +1,4 @@
+import Audit from './Audit'
 import { useState, useEffect, useRef } from 'react'
 import {
   LayoutDashboard,
@@ -448,8 +449,12 @@ export default function Admin() {
   }
   const row = modal?.row,
     m = modal?.move
+  const pending =
+    modal?.history?.field === 'key' &&
+    d.moves.find((x) => x.key === modal.history.value && !x.finished)
   const adjust = manage
-    ? (x) => open({ move: x, title: 'Ajustar movimentação • ' + x.key })
+    ? (x, op = x.finished ? 'correct' : 'extend') =>
+        open({ move: x, op, title: x.place + ' • Chave ' + x.key })
     : null
   return (
     <div
@@ -535,6 +540,18 @@ export default function Admin() {
         )}
         {[0, 2, 7].includes(p) && (
           <Reports d={d} adjust={adjust} exportable={d.u.role !== 'Operador'} />
+        )}
+        {p === 4 && (
+          <p>
+            Cadastre o local e sua chave principal aqui. Para adicionar cópias
+            ou informar manutenção e extravio, use Gerenciar chaves.
+          </p>
+        )}
+        {p === 5 && (
+          <p>
+            Cada registro representa uma chave física. Um mesmo ambiente pode
+            ter uma chave principal e várias cópias.
+          </p>
         )}
         {table && (
           <div className="box">
@@ -651,19 +668,7 @@ export default function Admin() {
             />
           </div>
         )}
-        {p === 9 && (
-          <Table
-            rows={d.logs.map((x) => ({
-              Data: date(x.created),
-              Autor: x.actor,
-              Ação: x.action,
-              Entidade: x.entity,
-              Justificativa: x.reason,
-              Antes: JSON.stringify(x.before_data),
-              Depois: JSON.stringify(x.after_data),
-            }))}
-          />
-        )}
+        {p === 9 && <Audit d={d} />}
         {p === 10 && <Config d={d} run={run} />}
       </main>
       {modal && (
@@ -730,6 +735,26 @@ export default function Admin() {
               />
             )}
             {modal.import && <Import refresh={refresh} />}
+            {pending && adjust && (
+              <section className="box">
+                <b>
+                  Com {pending.holder} desde {date(pending.started)}
+                </b>
+                <p>
+                  Se a chave ainda está com o funcionário, mantenha a retirada
+                  aberta e solicite a entrega.
+                </p>
+                <button onClick={() => adjust(pending, 'close')}>
+                  Registrar devolução
+                </button>
+                <button
+                  className="link"
+                  onClick={() => adjust(pending, 'extend')}
+                >
+                  Prorrogar prazo
+                </button>
+              </section>
+            )}
             {modal.history && (
               <Reports
                 d={d}
@@ -875,37 +900,103 @@ export default function Admin() {
                   })
                 }}
               >
-                <select name="op" required>
-                  {!m.finished && (
-                    <>
-                      <option value="extend">Prorrogar</option>
-                      <option value="close">Autorizar devolução</option>
-                    </>
-                  )}
-                  {root && (
-                    <option value="correct">
-                      Corrigir funcionário da retirada
-                    </option>
-                  )}
-                </select>
+                <p>
+                  Retirada por {m.holder} ({m.employee}) em {date(m.started)}
+                </p>
                 <label>
-                  Minutos para prorrogar
-                  <input
-                    name="minutes"
-                    type="number"
-                    min="1"
-                    defaultValue={30}
-                  />
+                  O que deseja fazer?
+                  <select
+                    name="op"
+                    required
+                    value={modal.op}
+                    onChange={(e) => O({ ...modal, op: e.target.value })}
+                  >
+                    {!m.finished && (
+                      <>
+                        <option value="extend">Prorrogar prazo</option>
+                        <option value="close">Registrar devolução</option>
+                      </>
+                    )}
+                    {root && (
+                      <option value="correct">
+                        Corrigir funcionário da retirada
+                      </option>
+                    )}
+                  </select>
                 </label>
-                <label>
-                  Registro de quem devolve ou novo responsável
-                  <input name="code" pattern="[0-9]{5}" />
-                </label>
+                {modal.op === 'extend' && (
+                  <label>
+                    Minutos para prorrogar
+                    <input
+                      name="minutes"
+                      type="number"
+                      min="1"
+                      required
+                      defaultValue={30}
+                    />
+                  </label>
+                )}
+                {modal.op === 'close' && (
+                  <>
+                    <label>
+                      Quem entregou a chave?
+                      <select name="code" required defaultValue={m.employee}>
+                        <option value={m.employee}>
+                          {m.holder} ({m.employee})
+                        </option>
+                        {d.employees
+                          .filter((x) => x.active && x.code !== m.employee)
+                          .map((x) => (
+                            <option key={x.code} value={x.code}>
+                              {x.name} ({x.code})
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <p>
+                      O sistema usará o horário atual. Se a entrega ocorreu
+                      antes, informe o horário na justificativa.
+                    </p>
+                    <label className="option">
+                      <input
+                        type="checkbox"
+                        required
+                        name="received"
+                        value="yes"
+                      />
+                      Confirmo que o Patrimônio recebeu a chave física.
+                    </label>
+                  </>
+                )}
+                {modal.op === 'correct' && (
+                  <label>
+                    Registro de quem retirou a chave
+                    <input
+                      required
+                      name="code"
+                      pattern="[0-9]{5}"
+                      inputMode="numeric"
+                    />
+                  </label>
+                )}
                 <label>
                   Justificativa
-                  <input name="reason" required />
+                  <input
+                    name="reason"
+                    required
+                    key={modal.op}
+                    placeholder={
+                      modal.op === 'close'
+                        ? 'Ex. Entrega às 14h sem registro no portal'
+                        : ''
+                    }
+                  />
                 </label>
-                <button disabled={busy}>Confirmar ajuste</button>
+                <button disabled={busy}>
+                  {modal.op === 'close'
+                    ? 'Confirmar devolução'
+                    : 'Confirmar ajuste'}
+                </button>
               </form>
             )}
           </article>

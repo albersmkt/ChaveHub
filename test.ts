@@ -184,6 +184,44 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   )
   assert.equal(repeated.length, 3)
   assert.equal(repeated.find((e) => e.code === samples[0].code).active, false)
+  const { describeLog } = await import('./src/Audit.tsx')
+  assert.ok(
+    (
+      await api(
+        'move',
+        { code: samples[1].code, direction: 'out', items: [{ code: '2' }] },
+        false,
+      )
+    ).success,
+  )
+  const open = (await api('dashboard')).moves[0]
+  const close = {
+    op: 'close',
+    id: open.id,
+    reason: 'Recebida pelo Patrimônio',
+    code: samples[2].code,
+  }
+  assert.ok((await api('adjust', close)).error)
+  assert.deepEqual(
+    await api('adjust', {
+      ...close,
+      op: 'extend',
+      minutes: 15,
+      reason: 'Aula em andamento',
+    }),
+    {},
+  )
+  assert.deepEqual(await api('adjust', { ...close, received: 'yes' }), {})
+  assert.ok((await api('adjust', { ...close, received: 'yes' })).error)
+  const audit = (await api('dashboard')).logs.map((x) =>
+    describeLog(x, new Map(samples.map((e) => [e.code, e.name]))),
+  )
+  assert.equal(audit[0].title, 'Devolução registrada pela gestão')
+  assert.ok(audit[0].summary.includes(samples[2].name))
+  assert.equal(audit[1].title, 'Prazo prorrogado')
+  assert.equal(audit[2].title, 'Retirada')
+  assert.ok(audit.some((x) => x.title === 'Devolução'))
+  assert.ok(!JSON.stringify(audit).includes('undefined'))
   const numbers = Array.from({ length: 29 }, (_, i) => String(i + 1))
   const options = (await api('identify', { ...out, pin: '654321' })).options
   assert.deepEqual(
