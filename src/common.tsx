@@ -1,3 +1,46 @@
+import { useState } from 'react'
+import { Sun, Moon } from 'lucide-react'
+
+export function usePreference(key: string) {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(key) === 'true'
+    } catch {
+      return false
+    }
+  })
+  return [
+    enabled,
+    () => {
+      setEnabled(!enabled)
+      try {
+        localStorage.setItem(key, String(!enabled))
+      } catch {
+        /* Navegação sem armazenamento */
+      }
+    },
+  ] as const
+}
+
+export function ThemeButton() {
+  const [dark, toggle] = usePreference('chavehub.dark')
+  const label = dark ? 'Usar tema claro' : 'Usar tema escuro'
+  return (
+    <button
+      type="button"
+      className="themeButton"
+      title={label}
+      aria-label={label}
+      onClick={() => {
+        document.documentElement.classList.toggle('dark', !dark)
+        toggle()
+      }}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  )
+}
+
 export async function api(action: string, data: any = {}) {
   let result
   try {
@@ -20,7 +63,7 @@ export async function api(action: string, data: any = {}) {
 export function Logo() {
   return (
     <a className="logo" href="/">
-      <img src="/logo.svg" alt="" />
+      <b>SENAC</b>
       Chave<span>Hub</span>
     </a>
   )

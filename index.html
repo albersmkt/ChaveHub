@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="pt-BR">
   <head>
+    <script>
+      try {
+        if (localStorage.getItem('chavehub.dark') === 'true')
+          document.documentElement.classList.add('dark')
+      } catch {}
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#005594" />

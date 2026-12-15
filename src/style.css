@@ -85,10 +85,6 @@ header {
 h1 span {
   color: var(--orange);
 }
-.logo img {
-  width: 45px;
-  margin-right: 9px;
-}
 .adminlink {
   font-size: 14px;
   font-weight: 600;
@@ -319,10 +315,6 @@ input[type='checkbox'] {
   .logo {
     font-size: 22px;
   }
-  .logo img {
-    width: 32px;
-    margin-right: 5px;
-  }
   .adminlink {
     font-size: 12px;
     padding: 9px;
@@ -516,5 +508,137 @@ label.keyTile {
   }
   .keyGrid {
     gap: 8px;
+  }
+}
+.logo b {
+  font-size: 0.59em;
+  letter-spacing: 0.015em;
+  font-weight: 850;
+  border-right: 1px solid #b2c6d6;
+  padding: 0.2em 0.62em 0.2em 0;
+  margin-right: 0.62em;
+}
+.themeButton,
+.desktopMenu,
+.admin .mobile {
+  border: 1px solid #cbdbe8;
+  background: white;
+  color: #005594;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.themeButton:hover,
+.desktopMenu:hover {
+  background: #e4f2fc;
+}
+header .themeButton {
+  margin-left: auto;
+  margin-right: 12px;
+}
+.loginBrand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 530px) {
+  header .themeButton {
+    margin-right: 7px;
+  }
+  .adminlink {
+    width: 42px;
+    height: 42px;
+  }
+  .adminlink span {
+    display: none;
+  }
+  .loginBrand .logo {
+    font-size: 21px;
+  }
+}
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+    --line: #314962;
+    --surface: #14283d;
+    --blue: #0869af;
+    background: #0a1625;
+    color: #eef6ff;
+  }
+  .dark .portal,
+  .dark .admin .heading {
+    background: #0a1625;
+  }
+  .dark
+    :is(
+      header,
+      .panel,
+      .box,
+      aside,
+      article,
+      table,
+      .keyTile,
+      .keyActions,
+      .metric,
+      .themeButton,
+      .desktopMenu,
+      .mobile
+    ) {
+    background: var(--surface);
+    color: #edf6ff;
+    border-color: var(--line);
+  }
+  .dark :is(input, select, .option) {
+    background: #0c1c2e;
+    color: #edf6ff;
+    border-color: #49647e;
+  }
+  .dark input::placeholder {
+    color: #9cb3c8;
+  }
+  .dark
+    :is(
+      .logo,
+      .keyPanel b,
+      .adminlink,
+      summary,
+      footer,
+      .keyTile span,
+      .home p,
+      aside button
+    ) {
+    color: #ccdeed;
+    border-color: var(--line);
+  }
+  .dark :is(.link, .keyTile > svg) {
+    color: #87cdff;
+  }
+  .dark
+    :is(
+      aside .selected,
+      aside button:hover,
+      .adminlink:hover,
+      th,
+      .themeButton:hover,
+      .desktopMenu:hover
+    ) {
+    background: #203e5c;
+    color: #b4ddff;
+  }
+  .dark .keyTile.chosen {
+    background: #163e60;
+    border-color: #66baff;
+  }
+  .dark [role='alert'] {
+    color: #ffcdc1;
+    background: #522532;
+  }
+  .dark .admin button.link.deleteRoom {
+    color: #ffa6a6;
+  }
+  .dark .toast {
+    background: #154238;
+    color: #95f6d9;
   }
 }

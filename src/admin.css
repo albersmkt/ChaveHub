@@ -229,3 +229,143 @@ article .box {
   background: transparent;
   color: #b42318;
 }
+:root {
+  --status-green: #127445;
+  --status-gray: #596979;
+  --status-blue: #005594;
+  --status-purple: #8044b6;
+  --status-amber: #a94c00;
+  --status-red: #c21b22;
+}
+@media screen {
+  .dark {
+    --status-green: #59e7a1;
+    --status-gray: #bacbdd;
+    --status-blue: #79c3ff;
+    --status-purple: #d1a0ff;
+    --status-amber: #ffae57;
+    --status-red: #ff8187;
+  }
+}
+aside .logo {
+  font-size: 25px;
+  margin: 0 4px 28px;
+}
+aside button {
+  text-align: left;
+}
+aside button svg {
+  flex-shrink: 0;
+}
+.rooms .metric {
+  border-top: 4px solid var(--status);
+  gap: 7px;
+  justify-content: center;
+  padding: 12px;
+  color: inherit;
+  min-width: 0;
+  min-height: 94px;
+}
+.rooms .metric:hover {
+  border-color: var(--status);
+}
+.roomTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+.roomTitle b {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.roomTitle span {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 4px;
+  color: var(--status);
+}
+.roomTitle svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.rooms strong {
+  color: var(--status);
+  font-size: 15px;
+}
+.rooms small {
+  font-size: 13px;
+  line-height: 1.2;
+}
+@media (min-width: 951px) {
+  .admin.collapsed aside {
+    display: none;
+  }
+  .admin.collapsed main {
+    margin-left: 0;
+  }
+}
+@media (min-width: 740px) {
+  .monitor main {
+    height: 100dvh;
+    padding: 16px 20px;
+    gap: 16px;
+  }
+  .monitor .rooms {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columns, 6), minmax(0, 1fr));
+    grid-auto-rows: minmax(min-content, 1fr);
+    gap: 12px;
+    align-content: start;
+  }
+  .monitor .rooms .metric {
+    padding: clamp(5px, 0.8vh, 14px) clamp(8px, 0.85vw, 20px);
+    min-height: 80px;
+    gap: clamp(3px, 0.45vh, 10px);
+    background: color-mix(in srgb, var(--status) 5%, var(--surface, white));
+  }
+  .monitor .roomTitle b {
+    font-size: var(--room-size);
+  }
+  .monitor .roomTitle span {
+    font-size: max(13px, calc(var(--room-size) * 0.63));
+  }
+  .monitor .rooms strong {
+    font-size: max(15px, calc(var(--room-size) * 0.79));
+  }
+  .monitor .rooms small {
+    font-size: max(12px, calc(var(--room-size) * 0.56));
+  }
+}
+@media (max-width: 950px) {
+  .desktopMenu {
+    display: none;
+  }
+  .heading .themeButton {
+    margin-left: auto;
+  }
+  .heading h2 {
+    flex: 1;
+    font-size: clamp(15px, 4vw, 18px);
+  }
+  .heading {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 460px) {
+  .rooms .metric {
+    padding: 10px;
+  }
+  .roomTitle {
+    flex-wrap: wrap;
+  }
+  .roomTitle b {
+    font-size: 16px;
+  }
+}

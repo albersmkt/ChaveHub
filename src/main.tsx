@@ -14,7 +14,7 @@ import {
   Building2,
   ShieldCheck,
 } from 'lucide-react'
-import { api, Logo } from './common'
+import { api, Logo, ThemeButton } from './common'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 const Admin = lazy(() => import('./Admin'))
@@ -314,9 +314,10 @@ function Portal() {
     <div className="portal">
       <header>
         <Logo />
-        <a className="adminlink" href="/admin">
+        <ThemeButton />
+        <a className="adminlink" aria-label="Área administrativa" href="/admin">
           <LockKeyhole size={17} />
-          Área administrativa
+          <span>Área administrativa</span>
         </a>
       </header>
       <main>

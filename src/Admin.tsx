@@ -13,10 +13,12 @@ import {
   Settings,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
   Plus,
 } from 'lucide-react'
-import { api, Logo } from './common'
+import { api, Logo, ThemeButton, usePreference } from './common'
 import { Flow } from './main'
 import { Reports, Table, Import, day, date, mins, status, csv } from './reports'
 import './admin.css'
@@ -96,15 +98,49 @@ const states = [
   'Inativa',
 ]
 const colors = {
-  Disponível: '#168049',
-  Indisponível: '#626e7d',
-  Inativa: '#626e7d',
-  Manutenção: '#005594',
-  Extraviada: '#8044b6',
-  'Em uso': '#c05d09',
-  Atrasada: '#dc2626',
+  Disponível: 'var(--status-green)',
+  Indisponível: 'var(--status-gray)',
+  Inativa: 'var(--status-gray)',
+  Manutenção: 'var(--status-blue)',
+  Extraviada: 'var(--status-purple)',
+  'Em uso': 'var(--status-amber)',
+  Atrasada: 'var(--status-red)',
 }
 function Board({ d, open, full }) {
+  const board = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = board.current
+    if (!el || full) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      const count = d.keys.length
+      // Maximize the room label while reserving space for the current holder.
+      let best = 0
+      let cols = 2
+      for (
+        let n = 1;
+        n <= Math.min(count, Math.floor((width + 12) / 142));
+        n++
+      ) {
+        const rows = Math.ceil(count / n)
+        const score = Math.min(
+          (width + 12) / n - 12,
+          1.45 * ((height + 12) / rows - 12),
+        )
+        if (score > best) {
+          best = score
+          cols = n
+        }
+      }
+      el.style.setProperty('--columns', String(cols))
+      el.style.setProperty(
+        '--room-size',
+        Math.max(17, Math.min(38, best * 0.14)) + 'px',
+      )
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [full, d.keys.length])
   const active = d.moves.filter((m) => !m.finished),
     today = (v) => v && day(v) === day(d.now)
   const cards = d.keys.map((k) => {
@@ -155,13 +191,13 @@ function Board({ d, open, full }) {
           ))}
         </div>
       )}
-      <h2>Claviculário digital</h2>
-      <div className="grid">
+      {full && <h2>Claviculário digital</h2>}
+      <div ref={board} className="grid rooms">
         {cards.map((k) => (
           <button
             className="metric"
             key={k.code}
-            style={{ borderTop: '4px solid ' + colors[k.s] }}
+            style={{ '--status': colors[k.s] } as React.CSSProperties}
             onClick={() =>
               open({
                 history: { field: 'key', value: k.code },
@@ -176,14 +212,20 @@ function Board({ d, open, full }) {
               })
             }
           >
-            <KeyRound />
-            {k.place} • {k.code}
-            <strong style={{ color: colors[k.s] }}>{k.s}</strong>
+            <div className="roomTitle">
+              <b>{k.place}</b>
+              <span>
+                <KeyRound />
+                {k.code}
+              </span>
+            </div>
+            <strong>{k.s}</strong>
             {k.m && (
               <small>
                 {k.m.holder}
                 <br />
-                {date(k.m.started)} · {mins(k.m.started, d.now)} min{' '}
+                {date(k.m.started).slice(-8, -3)} · {mins(k.m.started, d.now)}{' '}
+                min{' '}
                 {k.s === 'Atrasada' &&
                   ' • Atraso ' + mins(k.m.due, d.now) + ' min'}
               </small>
@@ -257,6 +299,7 @@ function Config({ d, run }) {
   )
 }
 export default function Admin() {
+  const [collapsed, toggleMenu] = usePreference('chavehub.collapsed')
   const [d, D] = useState<any>(),
     [p, P] = useState(0),
     [error, E] = useState(''),
@@ -323,7 +366,10 @@ export default function Admin() {
             run('login', Object.fromEntries(new FormData(e.currentTarget)))
           }}
         >
-          <Logo />
+          <div className="loginBrand">
+            <Logo />
+            <ThemeButton />
+          </div>
           <h2>Área administrativa</h2>
           <label>
             E-mail
@@ -406,7 +452,13 @@ export default function Admin() {
     ? (x) => open({ move: x, title: 'Ajustar movimentação • ' + x.key })
     : null
   return (
-    <div className="admin">
+    <div
+      className={[
+        'admin',
+        collapsed ? 'collapsed' : '',
+        p === 1 ? 'monitor' : '',
+      ].join(' ')}
+    >
       <aside className={menu ? 'show' : ''}>
         <Logo />
         {pages.map((name, i) => {
@@ -441,13 +493,28 @@ export default function Admin() {
       </aside>
       <main>
         <div className="heading">
-          <button className="mobile" onClick={() => L(!menu)}>
+          <button
+            className="desktopMenu"
+            aria-label={collapsed ? 'Mostrar menu' : 'Recolher menu'}
+            title={collapsed ? 'Mostrar menu' : 'Recolher menu'}
+            aria-expanded={!collapsed}
+            onClick={toggleMenu}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
+          <button
+            className="mobile"
+            aria-label="Menu"
+            aria-expanded={menu}
+            onClick={() => L(!menu)}
+          >
             <Menu />
           </button>
           <h2>{pages[p]}</h2>
           <small>
             {d.u.name} • {d.u.role}
           </small>
+          <ThemeButton />
         </div>
         {!modal && warning}
         {msg && (
