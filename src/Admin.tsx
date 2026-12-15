@@ -265,17 +265,10 @@ export default function Admin() {
     [q, Q] = useState(''),
     [menu, L] = useState(false),
     [busy, B] = useState(false)
-  const last = useRef(''),
-    lock = useRef(false)
+  const lock = useRef(false)
   async function refresh() {
     try {
       const data = await api('dashboard')
-      const sig = data.moves
-        .map((m) => [m.id, status(m, data.now)].join())
-        .join('|')
-      if (last.current && sig !== last.current)
-        M('Atualização no claviculário • Confira as movimentações.')
-      last.current = sig || '-'
       D(data)
     } catch (e: any) {
       if (e.message.includes('Identificação')) D(null)

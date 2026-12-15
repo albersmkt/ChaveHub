@@ -1,6 +1,7 @@
 import React, { useState as state, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Check,
   ArrowRight,
   ArrowLeft,
   LockKeyhole,
@@ -74,7 +75,7 @@ export function Flow({ direction, exit, assisted = false }) {
   }, [])
   async function submit(e) {
     e.preventDefault()
-    if (busy) return
+    if (busy || (step > 0 && !items.length)) return
     E('')
     B(true)
     try {
@@ -106,8 +107,22 @@ export function Flow({ direction, exit, assisted = false }) {
       return () => clearTimeout(id)
     }
   }, [step, items, query])
+  const picking = step === 1 || step === 2
+  const visible =
+    step === 2
+      ? items
+      : (user.options || []).filter((x) =>
+          [x.place, x.name, x.code, x.slot]
+            .join(' ')
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+        )
+  const heading = React.useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (step === 1 || step === 2) heading.current?.focus()
+  }, [step])
   return (
-    <form className="panel" onSubmit={submit}>
+    <form className={picking ? 'panel keyPanel' : 'panel'} onSubmit={submit}>
       {step === 3 ? (
         <>
           <CheckCircle2 size={52} color="#16a34a" />
@@ -127,14 +142,17 @@ export function Flow({ direction, exit, assisted = false }) {
             onClick={() => {
               E('')
               if (step) {
-                if (step === 1) I([])
+                if (step === 1) {
+                  I([])
+                  Q('')
+                }
                 set(step - 1)
               } else exit()
             }}
           >
             <ArrowLeft /> Voltar
           </button>
-          <h2>
+          <h2 ref={heading} tabIndex={-1}>
             {change
               ? 'Ativar ou alterar PIN'
               : back
@@ -197,51 +215,85 @@ export function Flow({ direction, exit, assisted = false }) {
               {step === 1 && user.options.length > 0 && (
                 <input
                   type="search"
+                  aria-label="Buscar ambiente ou chave"
                   placeholder="Buscar ambiente ou chave"
                   value={query}
                   onChange={(e) => Q(e.target.value)}
                 />
               )}
-              {!user.options.length && <p>Nenhuma chave encontrada.</p>}
-              {(step === 2
-                ? items
-                : user.options.filter((x) =>
-                    JSON.stringify(x)
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
+              {!visible.length && (
+                <p role="status">
+                  {query
+                    ? 'Nenhuma chave corresponde à busca.'
+                    : 'Nenhuma chave encontrada.'}
+                </p>
+              )}
+              <div className="keyGrid">
+                {visible.map((x) => {
+                  const selected = items.includes(x)
+                  const details = (
+                    <>
+                      <strong>{x.place}</strong>
+                      <span>
+                        {x.name} · {x.code}
+                      </span>
+                      {x.slot && <span>Posição {x.slot}</span>}
+                    </>
                   )
-              ).map((x) => (
-                <label className="option" key={x.code}>
-                  {step === 1 && (
-                    <input
-                      type="checkbox"
-                      checked={items.includes(x)}
-                      onChange={(e) =>
-                        I(
-                          e.target.checked
-                            ? [...items, x]
-                            : items.filter((y) => y !== x),
-                        )
-                      }
-                    />
-                  )}
-                  {x.place} · {x.name} ({x.code}){' '}
-                  {x.slot && ' • Posição ' + x.slot}
-                </label>
-              ))}
+                  return step === 2 ? (
+                    <div className="keyTile" key={x.code}>
+                      <KeyRound />
+                      {details}
+                    </div>
+                  ) : (
+                    <label
+                      className={'keyTile' + (selected ? ' chosen' : '')}
+                      key={x.code}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={(e) =>
+                          I(
+                            e.target.checked
+                              ? [...items, x]
+                              : items.filter((y) => y !== x),
+                          )
+                        }
+                      />
+                      <KeyRound aria-hidden="true" />
+                      <i>{selected && <Check size={14} strokeWidth={3} />}</i>
+                      {details}
+                    </label>
+                  )
+                })}
+              </div>
             </>
           )}
-          {error && <p role="alert">{error}</p>}
-          <button disabled={busy || (step > 0 && !items.length)}>
-            {busy
-              ? 'Aguarde…'
-              : change
-                ? 'Salvar PIN'
-                : step === 2
-                  ? 'Confirmar ' + verb.toLowerCase()
-                  : 'Continuar'}{' '}
-            <ArrowRight />
-          </button>
+          <div className={picking ? 'keyActions' : 'flowActions'}>
+            {error && <p role="alert">{error}</p>}
+            {picking && (
+              <span role="status">
+                {items.length === 0
+                  ? 'Selecione uma ou mais chaves'
+                  : items.length === 1
+                    ? '1 chave selecionada'
+                    : items.length + ' chaves selecionadas'}
+              </span>
+            )}
+            <button disabled={busy || (step > 0 && !items.length)}>
+              {busy
+                ? 'Aguarde…'
+                : change
+                  ? 'Salvar PIN'
+                  : step === 2
+                    ? 'Confirmar ' + verb.toLowerCase()
+                    : step === 1
+                      ? 'Revisar ' + verb.toLowerCase()
+                      : 'Continuar'}
+              <ArrowRight />
+            </button>
+          </div>
         </>
       )}
     </form>
