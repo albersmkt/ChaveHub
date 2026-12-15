@@ -408,17 +408,6 @@ aside button svg {
 .manualForm label {
   grid-template-columns: minmax(0, 1fr);
 }
-.roomCatalog {
-  gap: 0;
-}
-.roomCatalog > .tools {
-  margin-bottom: 18px;
-}
-.roomGroup {
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.roomSummary,
 .roomKey {
   display: flex;
   align-items: center;
@@ -427,32 +416,17 @@ aside button svg {
   text-align: left;
   padding: 16px 10px;
 }
-.roomSummary {
-  background: transparent;
-  color: inherit;
-  width: 100%;
-  border-radius: 0;
-}
-.roomSummary:hover,
-.roomSummary[aria-expanded='true'] {
-  background: color-mix(in srgb, currentColor 6%, transparent);
-}
-.roomSummary[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-.roomSummary svg,
 .roomKey > svg {
   flex: none;
 }
-.roomSummary span:first-child,
 .roomKey span {
   flex: 1;
   min-width: 0;
 }
-.roomGroup strong {
+.roomContents strong {
   font-size: 16px;
 }
-.roomGroup small {
+.roomContents small {
   display: block;
   margin-top: 5px;
   font-weight: 450;
@@ -477,10 +451,6 @@ aside button svg {
   .roomCatalog.box {
     padding: 12px;
   }
-  .roomSummary {
-    padding: 14px 4px;
-    gap: 8px;
-  }
   .roomContents {
     padding-inline: 0;
   }
@@ -491,4 +461,18 @@ aside button svg {
     font-size: 13px;
     padding: 7px 3px;
   }
+}
+
+.roomActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 155px;
+}
+.roomCatalog td:last-child {
+  width: 320px;
+}
+.roomContents {
+  overflow-wrap: anywhere;
 }

@@ -1,4 +1,4 @@
-import Rooms from './Rooms'
+import Rooms, { RoomKeys } from './Rooms'
 import Audit from './Audit'
 import { useState, useEffect, useRef } from 'react'
 import {
@@ -630,6 +630,9 @@ export default function Admin() {
               Fechar
             </button>
             <h2>{modal.title}</h2>
+            {modal.roomCode && (
+              <RoomKeys d={d} open={open} code={modal.roomCode} />
+            )}
             {warning}
             {modal.remove && (
               <div className="box">
