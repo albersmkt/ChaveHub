@@ -408,3 +408,87 @@ aside button svg {
 .manualForm label {
   grid-template-columns: minmax(0, 1fr);
 }
+.roomCatalog {
+  gap: 0;
+}
+.roomCatalog > .tools {
+  margin-bottom: 18px;
+}
+.roomGroup {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.roomSummary,
+.roomKey {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
+  padding: 16px 10px;
+}
+.roomSummary {
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  border-radius: 0;
+}
+.roomSummary:hover,
+.roomSummary[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.roomSummary[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.roomSummary svg,
+.roomKey > svg {
+  flex: none;
+}
+.roomSummary span:first-child,
+.roomKey span {
+  flex: 1;
+  min-width: 0;
+}
+.roomGroup strong {
+  font-size: 16px;
+}
+.roomGroup small {
+  display: block;
+  margin-top: 5px;
+  font-weight: 450;
+  font-size: 13px;
+}
+.roomContents {
+  padding: 8px 6px 20px;
+}
+.roomKey {
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 10px 0 14px;
+}
+.roomKey span {
+  min-width: min(155px, 80%);
+}
+.roomContents .tools {
+  gap: 4px 10px;
+}
+@media (max-width: 550px) {
+  .roomCatalog.box {
+    padding: 12px;
+  }
+  .roomSummary {
+    padding: 14px 4px;
+    gap: 8px;
+  }
+  .roomContents {
+    padding-inline: 0;
+  }
+  .roomKey .tools {
+    width: 100%;
+  }
+  .roomContents .link {
+    font-size: 13px;
+    padding: 7px 3px;
+  }
+}

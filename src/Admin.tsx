@@ -1,3 +1,4 @@
+import Rooms from './Rooms'
 import Audit from './Audit'
 import { useState, useEffect, useRef } from 'react'
 import {
@@ -6,7 +7,6 @@ import {
   ArrowLeftRight,
   Users,
   Building2,
-  KeySquare,
   TriangleAlert,
   ChartColumn,
   UserCog,
@@ -28,8 +28,7 @@ const pages = [
   'Monitoramento de chaves',
   'Movimentações',
   'Funcionários',
-  'Salas e ambientes',
-  'Gerenciar chaves',
+  'Salas e chaves',
   'Ocorrências',
   'Relatórios',
   'Usuários e permissões',
@@ -43,7 +42,6 @@ const icons = [
   ArrowLeftRight,
   Users,
   Building2,
-  KeySquare,
   TriangleAlert,
   ChartColumn,
   UserCog,
@@ -57,7 +55,6 @@ const tables = [
   '',
   'employees',
   'rooms',
-  'keys',
   'incidents',
   '',
   'admin_users',
@@ -387,14 +384,14 @@ export default function Admin() {
   const root = d.u.role === 'Superadministrador',
     manage = root || d.u.role === 'Gestor',
     operate = manage || d.u.role === 'Operador'
-  const table = tables[p],
-    found = table
-      ? d[table].filter((x) =>
-          JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
-        )
-      : []
+  const table = modal?.table ?? tables[p],
+    found =
+      table && p !== 4
+        ? d[table].filter((x) =>
+            JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
+          )
+        : []
   function values(x) {
-    const base = { Código: x.code, Nome: x.name }
     const active = x.active ? 'Ativo' : 'Inativo'
     if (p === 3) {
       const m = d.moves
@@ -413,21 +410,7 @@ export default function Admin() {
         Última: date(m),
       }
     }
-    if (p === 4)
-      return {
-        ...base,
-        Chaves:
-          d.keys
-            .filter((k) => k.room === x.code)
-            .map((k) => k.code)
-            .join(', ') || 'Sem chave',
-        Tipo: x.kind,
-        Local: x.location,
-        Status: active,
-      }
     if (p === 5)
-      return { ...base, Ambiente: x.place, Posição: x.slot, Estado: x.state }
-    if (p === 6)
       return {
         Data: date(x.created),
         Chave: x.key,
@@ -467,10 +450,10 @@ export default function Admin() {
         <Logo />
         {pages.map((name, i) => {
           if (
-            (!root && [8, 9, 10].includes(i)) ||
-            (!manage && [3, 4, 5].includes(i)) ||
-            (!operate && [2, 6].includes(i)) ||
-            (d.u.role === 'Operador' && i === 7)
+            (!root && [7, 8, 9].includes(i)) ||
+            (!manage && [3, 4].includes(i)) ||
+            (!operate && [2, 5].includes(i)) ||
+            (d.u.role === 'Operador' && i === 6)
           )
             return null
           const Icon = icons[i]
@@ -480,7 +463,7 @@ export default function Admin() {
               className={p === i ? 'selected' : ''}
               onClick={() => {
                 L(false)
-                if (i === 11) run('logout')
+                if (i === 10) run('logout')
                 else {
                   P(i)
                   Q('')
@@ -537,7 +520,7 @@ export default function Admin() {
             ))}
           </div>
         )}
-        {[0, 2, 7].includes(p) && (
+        {[0, 2, 6].includes(p) && (
           <Reports
             d={d}
             adjust={adjust}
@@ -545,19 +528,8 @@ export default function Admin() {
             exportable={d.u.role !== 'Operador'}
           />
         )}
-        {p === 4 && (
-          <p>
-            Cadastre o local e sua chave principal aqui. Para adicionar cópias
-            ou informar manutenção e extravio, use Gerenciar chaves.
-          </p>
-        )}
-        {p === 5 && (
-          <p>
-            Cada registro representa uma chave física. Um mesmo ambiente pode
-            ter uma chave principal e várias cópias.
-          </p>
-        )}
-        {table && (
+        {p === 4 && manage && <Rooms d={d} open={open} />}
+        {table && p !== 4 && (
           <div className="box">
             <div className="tools">
               <input
@@ -603,7 +575,7 @@ export default function Admin() {
             <Table
               rows={found.map(values)}
               actions={
-                p === 6
+                p === 5
                   ? null
                   : (i) => (
                       <>
@@ -620,31 +592,13 @@ export default function Admin() {
                             Editar
                           </button>
                         )}
-                        {p === 4 && (
-                          <button
-                            className="link deleteRoom"
-                            onClick={() =>
-                              open({
-                                title: 'Excluir sala?',
-                                remove: found[i],
-                                keys: d.keys
-                                  .filter((k) => k.room === found[i].code)
-                                  .map((k) => k.code),
-                              })
-                            }
-                          >
-                            Excluir
-                          </button>
-                        )}
-                        {[3, 4, 5].includes(p) && (
+                        {p === 3 && (
                           <button
                             className="link"
                             onClick={() =>
                               open({
                                 history: {
-                                  field: { 3: 'employee', 4: 'room', 5: 'key' }[
-                                    p
-                                  ],
+                                  field: 'employee',
                                   value: found[i].code,
                                 },
                                 title: found[i].name,
@@ -660,8 +614,8 @@ export default function Admin() {
             />
           </div>
         )}
-        {p === 9 && <Audit d={d} />}
-        {p === 10 && <Config d={d} run={run} />}
+        {p === 8 && <Audit d={d} />}
+        {p === 9 && <Config d={d} run={run} />}
       </main>
       {modal && (
         <div
@@ -859,11 +813,11 @@ export default function Admin() {
                     new FormData(e.currentTarget),
                   )
                   data.active = !!data.active
-                  run(p === 6 ? 'incident' : 'save', {
+                  run(p === 5 ? 'incident' : 'save', {
                     row: data,
                     table,
                     edit: modal.edit,
-                    batch: p === 5 && !modal.edit,
+                    batch: table === 'keys' && !modal.edit,
                   })
                 }}
               >
@@ -872,15 +826,15 @@ export default function Admin() {
                     ['code', 'name', 'key', 'room', 'role', 'state'].includes(
                       k,
                     ) ||
-                    (p === 8 &&
+                    (p === 7 &&
                       (k === 'email' || (k === 'password' && !modal.edit))) ||
-                    (p === 6 && ['kind', 'notes'].includes(k))
+                    (p === 5 && ['kind', 'notes'].includes(k))
                   return (
                     <label key={k}>
                       {p === 3 && k === 'code'
                         ? 'Registro funcional'
                         : labels[k]}
-                      {p === 5 &&
+                      {table === 'keys' &&
                         k === 'code' &&
                         !modal.edit &&
                         ' (separe por vírgula para cadastrar em lote)'}
@@ -904,7 +858,7 @@ export default function Admin() {
                           autoComplete="off"
                           readOnly={
                             modal.edit &&
-                            (k === 'code' || (p === 8 && k === 'email'))
+                            (k === 'code' || (p === 7 && k === 'email'))
                           }
                           type={
                             k === 'active'
@@ -922,7 +876,11 @@ export default function Admin() {
                           pattern={
                             p === 3 && k === 'code' ? '[0-9]{5}' : undefined
                           }
-                          list={p === 4 && k === 'kind' ? 'types' : undefined}
+                          list={
+                            table === 'rooms' && k === 'kind'
+                              ? 'types'
+                              : undefined
+                          }
                         />
                       )}
                     </label>
@@ -944,36 +902,37 @@ export default function Admin() {
                     <option key={x}>{x}</option>
                   ))}
                 </datalist>
-                {p === 4 && !d.keys.some((k) => k.room === row.code) && (
-                  <>
-                    <label className="option">
-                      <input
-                        type="checkbox"
-                        name="firstKey"
-                        defaultChecked={!modal.edit}
-                        onChange={(e) =>
-                          O({ ...modal, firstKey: e.target.checked })
-                        }
-                      />
-                      Criar a chave principal ao salvar
-                    </label>
-                    {(modal.firstKey ?? !modal.edit) && (
-                      <>
-                        <label>
-                          Código da chave (opcional)
-                          <input
-                            name="keyCode"
-                            placeholder="Usar o código da sala"
-                          />
-                        </label>
-                        <label>
-                          Posição no claviculário (opcional)
-                          <input name="keySlot" />
-                        </label>
-                      </>
-                    )}
-                  </>
-                )}
+                {table === 'rooms' &&
+                  !d.keys.some((k) => k.room === row.code) && (
+                    <>
+                      <label className="option">
+                        <input
+                          type="checkbox"
+                          name="firstKey"
+                          defaultChecked={!modal.edit}
+                          onChange={(e) =>
+                            O({ ...modal, firstKey: e.target.checked })
+                          }
+                        />
+                        Criar a chave principal ao salvar
+                      </label>
+                      {(modal.firstKey ?? !modal.edit) && (
+                        <>
+                          <label>
+                            Código da chave (opcional)
+                            <input
+                              name="keyCode"
+                              placeholder="Usar o código da sala"
+                            />
+                          </label>
+                          <label>
+                            Posição no claviculário (opcional)
+                            <input name="keySlot" />
+                          </label>
+                        </>
+                      )}
+                    </>
+                  )}
                 <button disabled={busy}>Salvar</button>
               </form>
             )}
