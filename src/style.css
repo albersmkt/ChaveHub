@@ -1,0 +1,392 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    16px 'Inter Variable',
+    Arial,
+    sans-serif;
+  color: #003865;
+  background: #f5f7fa;
+  --blue: #005594;
+  --orange: #f58220;
+  --line: #dce5ed;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+a,
+summary {
+  cursor: pointer;
+  text-decoration: none;
+  transition: 0.2s;
+}
+button,
+.adminlink,
+.link,
+summary,
+.logo,
+footer span,
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+button {
+  background: var(--blue);
+  color: white;
+  border: 0;
+  border-radius: 11px;
+  padding: 13px 20px;
+  font-weight: 600;
+}
+button:hover {
+  filter: brightness(1.08);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button svg {
+  width: 19px;
+  height: 19px;
+}
+.link {
+  background: none;
+  color: var(--blue);
+  padding: 6px;
+  font-size: 14px;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(6vw, (100vw - 1180px)/2);
+  background: white;
+}
+header {
+  height: 86px;
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  font-size: 29px;
+  font-weight: 820;
+  letter-spacing: -1.35px;
+  color: #003865;
+  gap: 0;
+}
+.logo span,
+h1 span {
+  color: var(--orange);
+}
+.logo img {
+  width: 45px;
+  margin-right: 9px;
+}
+.adminlink {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+  border: 1px solid #ccdae6;
+  padding: 12px 17px;
+  border-radius: 11px;
+}
+.adminlink:hover {
+  background: #eef7ff;
+}
+.portal {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 35%, #fff, #f3f7fb);
+}
+.portal main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 48px 20px;
+}
+.home {
+  text-align: center;
+  width: min(854px, 100%);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  letter-spacing: -0.05em;
+  font-weight: 780;
+}
+.home p {
+  font-size: 18px;
+  color: #596e82;
+  margin: 12px auto 0;
+  line-height: 1.55;
+}
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 44px 0 34px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  min-height: 268px;
+  text-align: left;
+  border-radius: 24px;
+  padding: 34px;
+  gap: 10px;
+  background: linear-gradient(120deg, #004981, #0072b7);
+  box-shadow: 0 13px 25px -10px #00477d55;
+}
+.card.orange {
+  background: linear-gradient(120deg, #d95b04, #fb9028);
+  box-shadow: 0 13px 25px -10px #cf590344;
+}
+.card:hover {
+  transform: translateY(-4px);
+  filter: brightness(1.04);
+}
+.card .symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 21px;
+  background: #ffffff25;
+  border: 1px solid #ffffff42;
+  margin-bottom: 18px;
+}
+.symbol svg:first-child {
+  width: 37px;
+  height: 37px;
+  transform: translate(-4px, 4px);
+}
+.symbol svg + svg {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+.card strong {
+  font-size: 29px;
+  letter-spacing: -1px;
+}
+.card span {
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 480;
+  max-width: 225px;
+}
+.card i {
+  position: absolute;
+  right: 29px;
+  bottom: 37px;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: white;
+  color: #005594;
+}
+.card.orange i {
+  color: #d95500;
+}
+.card i svg {
+  width: 24px;
+  height: 24px;
+}
+.waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #ffffff36;
+  stroke-width: 1;
+  fill: none;
+}
+summary {
+  font-size: 15px;
+  color: #315a7c;
+  font-weight: 600;
+  list-style: none;
+  padding: 10px;
+}
+details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.home details p {
+  font-size: 15px;
+  max-width: 540px;
+}
+footer {
+  font-size: 14px;
+  color: #53687b;
+  border-top: 1px solid var(--line);
+  height: 70px;
+  background: transparent;
+}
+footer i {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 4px #16a34a12;
+  border-radius: 50%;
+}
+footer em {
+  width: 1px;
+  height: 15px;
+  background: #becdda;
+  margin: 0 5px;
+}
+.panel,
+.box {
+  background: white;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  box-shadow: 0 9px 40px #00386509;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: stretch;
+}
+.panel {
+  width: min(100%, 460px);
+  margin: auto;
+}
+.panel .link {
+  align-self: start;
+  padding: 0;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+  display: grid;
+  gap: 7px;
+}
+input,
+select,
+.option {
+  background: white;
+  font-weight: 450;
+  border-radius: 10px;
+  border: 1px solid #c8d6e1;
+  padding: 13px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.option {
+  justify-content: start;
+  cursor: pointer;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--blue);
+}
+[role='alert'] {
+  color: #ac260e;
+  background: #fff3ec;
+  padding: 12px;
+  border-radius: 9px;
+}
+@media (max-width: 730px) {
+  header,
+  footer {
+    padding: 0 5%;
+    height: 68px;
+  }
+  .logo {
+    font-size: 22px;
+  }
+  .logo img {
+    width: 32px;
+    margin-right: 5px;
+  }
+  .adminlink {
+    font-size: 12px;
+    padding: 9px;
+    gap: 5px;
+  }
+  .portal main {
+    padding: 30px 5%;
+  }
+  .home h1 {
+    font-size: clamp(24px, 7.5vw, 34px);
+  }
+  .home p {
+    font-size: 15px;
+    margin-top: 7px;
+  }
+  .cards {
+    grid-template-columns: 1fr;
+    gap: 17px;
+    margin: 28px auto 16px;
+    max-width: 430px;
+  }
+  .card {
+    min-height: 183px;
+    padding: 22px 24px;
+    gap: 6px;
+    border-radius: 19px;
+  }
+  .card strong {
+    font-size: 23px;
+  }
+  .card .symbol {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    margin-bottom: 6px;
+  }
+  .symbol svg:first-child {
+    width: 27px;
+    height: 27px;
+  }
+  .symbol svg + svg {
+    right: 4px;
+    top: 4px;
+    width: 15px;
+    height: 15px;
+  }
+  .card span {
+    font-size: 14px;
+    max-width: 73%;
+  }
+  .card i {
+    width: 38px;
+    height: 38px;
+    right: 20px;
+    bottom: 26px;
+  }
+  footer {
+    font-size: 12px;
+  }
+  footer span {
+    gap: 6px;
+  }
+  .panel,
+  .box {
+    padding: 19px;
+  }
+}

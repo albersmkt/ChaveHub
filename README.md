@@ -1,0 +1,36 @@
+# ChaveHub
+
+Controle de chaves. Gestão inteligente.
+
+Portal do funcionário em `/` e administração em `/admin`. React, TypeScript, Vite, função HTTP Node.js e PostgreSQL. O horário oficial é o de São Paulo. Nenhum dado da ficha em papel é importado.
+
+## Publicar usando GitHub e Vercel
+
+1. Crie um PostgreSQL exclusivo para o projeto, por exemplo no Neon. Copie a URL de conexão com TLS e validação do certificado (`sslmode=verify-full`). Use uma conexão direta com permissão para criar schemas na instalação inicial.
+2. Em **Vercel → Add New → Project**, importe `albersmkt/ChaveHub`, branch `main`, raiz do repositório, preset Vite e Node 24. Mantenha o comando definido em `vercel.json`.
+3. Em **Environment Variables**, no ambiente **Production**, defina `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (senha única e forte com pelo menos 12 caracteres) e `CHAVEHUB_SETUP=1`. Nunca use prefixo VITE_ para esses valores. Mantenha os previews isolados da produção.
+4. Clique em **Deploy**. No build de produção, a opção de instalação executa `schema.sql` e cria o primeiro superadministrador. Repetir a instalação preserva cadastros e senhas existentes. Se preferir, rode `npm run setup` fora da Vercel com as três variáveis correspondentes e omita CHAVEHUB_SETUP.
+5. Entre em `/admin`. Remova `CHAVEHUB_SETUP`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` das variáveis da Vercel. Mantenha `DATABASE_URL`. Para reduzir privilégios, crie o usuário de banco `chavehub_app` pelo provedor, aplique `privileges.sql` como proprietário e use a URL desse usuário no runtime. Prefira o pool do provedor. Faça novo deploy e verifique o login. Para futuras migrações, use a conexão do proprietário em ambiente seguro.
+6. Cadastre os funcionários individualmente ou pelo modelo CSV, depois os ambientes e as chaves. Crie usuários administrativos pessoais com o menor perfil necessário. Configure horários e emita os códigos individuais em Funcionários → Redefinir PIN. Entregue-os por canal privado. Habilite o modo seguro em Configurações e teste retirada e devolução com uma chave de homologação. Baixe o QR Code no domínio definitivo. O funcionário pode instalar o portal pelo menu do navegador.
+
+O modo inicial simplificado aceita apenas a matrícula. Essa identificação pode ser adivinhada. Restrinja o acesso durante a configuração e use PIN para exposição à internet. O código de ativação dura 15 minutos. Uma redefinição invalida o PIN antigo. Senhas e PINs usam scrypt com salt aleatório. Sessões administrativas expiram em oito horas. O limite compartilhado por IP é de 45 tentativas por minuto. Avalie a capacidade se todos os aparelhos usam a mesma rede.
+
+## Desenvolvimento local
+
+Use Node 24 e npm. Em uma cópia limpa, rode `npm ci`, depois `npm run pg` em um terminal dedicado. Este último cria `.env` com credenciais aleatórias se ausente e mantém um PostgreSQL de desenvolvimento em `.pg`, porta 55432. Em outro terminal:
+
+```sh
+npm run setup
+npm test
+npm run dev
+```
+
+Consulte o e-mail e senha locais no arquivo privado `.env`. Para reiniciar, suba o PostgreSQL antes do Vite. O teste cria e descarta apenas um banco temporário no PostgreSQL local. Use `npm run build` para verificar tipos e compilar. O servidor Vite atende a API apenas em desenvolvimento. O diretório dist sozinho não inclui o backend. Não exponha o servidor de desenvolvimento publicamente.
+
+## Operação e limites do MVP
+
+- Funcionários usam cinco dígitos textuais. Na importação (UTF-8, vírgula ou ponto e vírgula, até 1.000 linhas), use coluna de texto para evitar perda de zeros no aplicativo de planilha. A prévia mostra as dez primeiras linhas. A validação cobre o arquivo inteiro. Atualizar existentes substitui os campos cadastrais do modelo.
+- Cada retirada guarda os nomes da época. O índice parcial impede duas retiradas abertas da mesma chave. O lote inteiro é atômico. Devolução por terceiros exige ajuste administrativo justificado. Em caso de resposta perdida, consulte as chaves em posse antes de repetir. O horário limite vale para a próxima ocorrência do horário configurado. Fora de turno, a operação recebe essa indicação.
+- O dashboard consulta a API a cada cinco segundos enquanto visível. Atrasos produzem indicadores e notificações no acesso ao painel. Não há processamento em segundo plano ou envio externo. PDF é gerado por Imprimir → Salvar como PDF. Os filtros de período usam a data de retirada. A auditoria exibe os 500 eventos mais recentes. O painel carrega o histórico completo. Antes de grandes volumes, adicione paginação no servidor e teste os limites da Vercel.
+- O backend aplica permissões de perfil. O banco isola o schema e aceita um usuário de serviço com privilégios limitados. Não há política PostgreSQL por funcionário. Jamais distribua a URL do banco no navegador.
+- Antes do uso institucional, defina com a área de privacidade a base legal, prazo de guarda de cadastros, movimentações, auditoria e cópias de segurança. Revise acessos e registros inativos regularmente. Não há expurgo automático de histórico. Ao fim do prazo autorizado, anonimize também snapshots e logs sob supervisão do responsável pelos dados. Restrinja exportações e descarte cópias locais após o uso. Habilite backups e teste a restauração com o provedor.

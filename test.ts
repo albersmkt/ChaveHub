@@ -1,0 +1,139 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { execFileSync } from 'node:child_process'
+import postgres from 'postgres'
+import { randomUUID } from 'node:crypto'
+process.loadEnvFile()
+const url = new URL(process.env.DATABASE_URL!)
+assert.equal(url.host, '127.0.0.1:55432')
+const parent = postgres(url.toString())
+const name = 'test_' + Date.now()
+test('Fluxo completo em banco isolado', async (ctx) => {
+  await parent`create database ${parent(name)}`
+  url.pathname = '/' + name
+  process.env.DATABASE_URL = url.toString()
+  process.env.ADMIN_PASSWORD = randomUUID()
+  execFileSync('node', ['--import', 'tsx', 'setup.ts'])
+  const { default: handler } = await import('./api/hub.js')
+  const { db } = await import('./db.js')
+  const server = createServer(handler).listen(0, '127.0.0.1')
+  ctx.after(async () => {
+    server.close()
+    await db.end()
+    await parent`drop database ${parent(name)}`
+    await parent.end()
+  })
+  await new Promise((resolve) => server.once('listening', resolve))
+  let cookie = ''
+  async function api(action, data = {}, auth = true) {
+    const res = await fetch(
+      'http://127.0.0.1:' + (server.address() as any).port,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: auth ? cookie : '',
+        },
+        body: JSON.stringify({ action, ...data }),
+      },
+    )
+    if (res.headers.has('set-cookie'))
+      cookie = res.headers.get('set-cookie')!.split(';')[0]
+    return (await res.json()) as any
+  }
+  assert.ok((await api('dashboard')).error)
+  assert.deepEqual(
+    await api('login', {
+      email: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
+    }),
+    {},
+  )
+  const save = (table, row) => api('save', { table, row })
+  const rows = ['00001', '00002', '123'].map((code) => ({
+    code,
+    name: 'Teste',
+    active: true,
+  }))
+  assert.equal((await api('import', { rows })).count, 2)
+  assert.equal((await api('import', { rows })).rejected.length, 3)
+  assert.deepEqual(
+    await save('rooms', { code: 'R', name: 'Sala', active: true }),
+    {},
+  )
+  for (const code of ['A', 'B'])
+    assert.deepEqual(
+      await save('keys', { code, name: code, room: 'R', state: 'Disponível' }),
+      {},
+    )
+  const out = { code: '00001', direction: 'out', items: [{ code: 'A' }] }
+  assert.ok((await api('identify', { ...out, code: '123' })).error)
+  assert.equal((await api('identify', out)).options.length, 2)
+  const race = await Promise.all(
+    rows.slice(0, 2).map(({ code }) => api('move', { ...out, code }, false)),
+  )
+  assert.equal(race.filter((x) => x.success).length, 1)
+  assert.ok(
+    (await api('move', { ...out, items: [{ code: 'B' }, { code: 'Z' }] }))
+      .error,
+  )
+  const d = await api('dashboard')
+  assert.equal(d.moves.length, 1)
+  const m = d.moves[0],
+    back = {
+      direction: 'back',
+      items: [{ code: 'A', id: m.id }],
+      code: m.employee,
+    }
+  assert.ok(
+    (
+      await api('move', {
+        ...back,
+        code: m.employee === '00001' ? '00002' : '00001',
+      })
+    ).error,
+  )
+  assert.ok((await api('move', back)).success)
+  assert.ok((await api('move', back)).error)
+  assert.ok(
+    (await api('adjust', { op: 'correct', id: m.id, code: '00002' })).error,
+  )
+  assert.deepEqual(
+    await api('adjust', {
+      op: 'correct',
+      id: m.id,
+      code: '00002',
+      reason: 'Teste',
+    }),
+    {},
+  )
+  assert.equal((await api('dashboard')).logs[0].reason, 'Teste')
+  assert.deepEqual(
+    await api('config', { row: { ...d.cfg, secure: true }, shifts: d.shifts }),
+    {},
+  )
+  assert.ok((await api('identify', out)).error)
+  const { activation } = await api('reset', { code: out.code })
+  assert.deepEqual(
+    await api('pin', { code: out.code, pin: activation, next: '654321' }),
+    {},
+  )
+  assert.equal(
+    (await api('identify', { ...out, pin: '654321' })).options.length,
+    2,
+  )
+  const viewer = {
+    name: 'Viewer',
+    email: 'v@example.org',
+    password: randomUUID(),
+    role: 'Visualizador',
+    active: true,
+  }
+  assert.deepEqual(await save('admin_users', viewer), {})
+  await api('login', viewer)
+  assert.ok((await save('employees', rows[0])).error)
+  assert.equal((await api('dashboard')).logs.length, 0)
+  await api('logout')
+  assert.ok((await api('dashboard')).error)
+})

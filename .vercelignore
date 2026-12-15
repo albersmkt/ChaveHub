@@ -1,0 +1,5 @@
+.env*
+.pg/
+.venv/
+test.ts
+local.mjs

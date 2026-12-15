@@ -1,0 +1,223 @@
+.login {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 20px;
+}
+.admin main {
+  margin-left: 250px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+.admin aside {
+  width: 250px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: white;
+  padding: 20px 12px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  z-index: 3;
+}
+aside .logo {
+  margin: 0 10px 30px;
+}
+aside button {
+  display: flex;
+  width: 100%;
+  background: none;
+  color: #42617a;
+  font-size: 14px;
+  justify-content: start;
+  gap: 12px;
+  padding: 15px 12px;
+  margin-bottom: 3px;
+}
+aside button:hover,
+aside .selected {
+  background: #e4f2fc;
+  color: #005594;
+}
+.heading,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.heading small {
+  margin-left: auto;
+}
+.admin button {
+  font-size: 14px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 14px;
+}
+.metric {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 12px;
+  justify-content: start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  color: #36526b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.metric b {
+  font-size: 25px;
+}
+button.metric:hover {
+  box-shadow: 0 4px 14px #023b641a;
+}
+.tools input,
+.tools select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+}
+.tools > input {
+  flex: 1;
+  min-width: min(220px, 100%);
+}
+.scroll {
+  overflow: auto;
+  max-height: 65vh;
+}
+table {
+  border-collapse: collapse;
+  background: white;
+  font-size: 14px;
+  width: 100%;
+}
+td,
+th {
+  text-align: left;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  max-width: 360px;
+  min-width: 96px;
+  overflow-wrap: anywhere;
+}
+th {
+  background: #e7f0f8;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+td button {
+  padding: 8px 12px;
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background: #00386555;
+  display: flex;
+  justify-content: end;
+  z-index: 4;
+}
+article {
+  padding: 24px;
+  background: white;
+  width: min(100%, 640px);
+  overflow: auto;
+}
+article h2 {
+  margin: 18px 0;
+}
+article .box {
+  padding: 16px;
+}
+.mobile {
+  display: none;
+}
+.toast {
+  background: #dbf6ec;
+  color: #006849;
+}
+@media (max-width: 950px) {
+  .admin aside {
+    display: none;
+  }
+  .admin aside.show {
+    display: block;
+    top: 72px;
+    box-shadow: 0 10px 24px #00386522;
+  }
+  .mobile {
+    display: flex;
+  }
+  .admin main {
+    margin: 0;
+    padding: 16px;
+  }
+  .heading {
+    position: sticky;
+    top: 0;
+    background: #f5f7fa;
+    z-index: 2;
+    padding: 8px 0;
+  }
+  .heading small {
+    display: none;
+  }
+  .heading h2 {
+    font-size: 18px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+  .admin aside,
+  .admin main > :not(.report),
+  .hide,
+  .report details,
+  .shade > article > button,
+  body:has(.shade) main {
+    display: none !important;
+  }
+  .admin main,
+  .shade,
+  article,
+  .box,
+  .scroll {
+    position: static;
+    display: block;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    overflow: visible;
+    max-height: none;
+    border: none;
+    box-shadow: none;
+  }
+  .report h2 {
+    border-bottom: 3px solid #f58220;
+    padding: 10px;
+  }
+  td,
+  th {
+    font-size: 10px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid #003865;
+    position: static;
+  }
+  tr {
+    break-inside: avoid;
+  }
+}

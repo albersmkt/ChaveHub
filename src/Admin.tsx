@@ -1,0 +1,761 @@
+import { useState, useEffect, useRef } from 'react'
+import {
+  LayoutDashboard,
+  KeyRound,
+  ArrowLeftRight,
+  Users,
+  Building2,
+  KeySquare,
+  TriangleAlert,
+  ChartColumn,
+  UserCog,
+  History,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Plus,
+} from 'lucide-react'
+import { api, Logo } from './common'
+import { Flow } from './main'
+import { Reports, Table, Import, day, date, mins, status, csv } from './reports'
+import './admin.css'
+const pages = [
+  'Dashboard',
+  'Monitoramento de chaves',
+  'Movimentações',
+  'Funcionários',
+  'Salas e ambientes',
+  'Cadastro de chaves',
+  'Ocorrências',
+  'Relatórios',
+  'Usuários e permissões',
+  'Auditoria',
+  'Configurações',
+  'Sair',
+]
+const icons = [
+  LayoutDashboard,
+  KeyRound,
+  ArrowLeftRight,
+  Users,
+  Building2,
+  KeySquare,
+  TriangleAlert,
+  ChartColumn,
+  UserCog,
+  History,
+  Settings,
+  LogOut,
+]
+const tables = [
+  '',
+  '',
+  '',
+  'employees',
+  'rooms',
+  'keys',
+  'incidents',
+  '',
+  'admin_users',
+]
+const fields = {
+  employees: 'code name email job sector active',
+  rooms: 'code name description kind location minutes notes active',
+  keys: 'code name room slot kind state notes',
+  incidents: 'key kind notes',
+  admin_users: 'email name role active password',
+}
+const labels = {
+  code: 'Código',
+  name: 'Nome',
+  email: 'E-mail',
+  job: 'Cargo',
+  sector: 'Setor',
+  active: 'Ativo',
+  description: 'Descrição',
+  kind: 'Tipo',
+  location: 'Localização',
+  minutes: 'Tempo máximo (min)',
+  notes: 'Observações',
+  room: 'Ambiente',
+  slot: 'Posição',
+  state: 'Estado',
+  key: 'Chave',
+  role: 'Perfil',
+  password: 'Senha (12+ caracteres)',
+  grace: 'Tolerância (min)',
+  deadline: 'Limite diário',
+  secure: 'Exigir PIN',
+}
+const states = [
+  'Disponível',
+  'Indisponível',
+  'Manutenção',
+  'Extraviada',
+  'Inativa',
+]
+const colors = {
+  Disponível: '#168049',
+  Indisponível: '#626e7d',
+  Inativa: '#626e7d',
+  Manutenção: '#005594',
+  Extraviada: '#8044b6',
+  'Em uso': '#c05d09',
+  Atrasada: '#dc2626',
+}
+function Board({ d, open, full }) {
+  const active = d.moves.filter((m) => !m.finished),
+    today = (v) => v && day(v) === day(d.now)
+  const cards = d.keys.map((k) => {
+    const m = active.find((m) => m.key === k.code)
+    return {
+      ...k,
+      m,
+      s: m
+        ? status(m, d.now)
+        : !k.active && k.state === 'Disponível'
+          ? 'Indisponível'
+          : k.state,
+    }
+  })
+  const metrics = {
+    'Total de chaves': cards.length,
+    ...Object.fromEntries(
+      [
+        'Disponível',
+        'Em uso',
+        'Atrasada',
+        'Indisponível',
+        'Manutenção',
+        'Extraviada',
+      ].map((s) => [
+        s,
+        cards.filter(
+          (k) =>
+            k.s === s ||
+            (s === 'Indisponível' && k.s === 'Inativa') ||
+            (s === 'Em uso' && k.s === 'Atrasada'),
+        ).length,
+      ]),
+    ),
+    'Retiradas hoje': d.moves.filter((m) => today(m.started)).length,
+    'Devoluções hoje': d.moves.filter((m) => today(m.finished)).length,
+    'Com chaves': new Set(active.map((m) => m.employee)).size,
+  }
+  return (
+    <>
+      {full && (
+        <div className="grid">
+          {Object.entries(metrics).map(([k, v]) => (
+            <div className="metric" key={k}>
+              {k}
+              <b style={{ color: colors[k] }}>{v}</b>
+            </div>
+          ))}
+        </div>
+      )}
+      <h2>Claviculário digital</h2>
+      <div className="grid">
+        {cards.map((k) => (
+          <button
+            className="metric"
+            key={k.code}
+            style={{ borderTop: '4px solid ' + colors[k.s] }}
+            onClick={() =>
+              open({
+                history: { field: 'key', value: k.code },
+                title:
+                  k.place +
+                  ' • ' +
+                  k.name +
+                  ' • ' +
+                  k.code +
+                  ' • Posição ' +
+                  (k.slot || '—'),
+              })
+            }
+          >
+            <KeyRound />
+            {k.place} • {k.code}
+            <strong style={{ color: colors[k.s] }}>{k.s}</strong>
+            {k.m && (
+              <small>
+                {k.m.holder}
+                <br />
+                {date(k.m.started)} · {mins(k.m.started, d.now)} min{' '}
+                {k.s === 'Atrasada' &&
+                  ' • Atraso ' + mins(k.m.due, d.now) + ' min'}
+              </small>
+            )}
+          </button>
+        ))}
+      </div>
+      {!cards.length && <p>Nenhuma chave cadastrada.</p>}
+    </>
+  )
+}
+function Config({ d, run }) {
+  const [r, R] = useState(d.cfg),
+    [shifts, S] = useState(d.shifts),
+    [qr, Q] = useState('')
+  useEffect(() => {
+    import('qrcode').then((lib) => lib.toDataURL(location.origin + '/')).then(Q)
+  }, [])
+  return (
+    <form
+      className="box"
+      onSubmit={(e) => {
+        e.preventDefault()
+        run('config', { row: r, shifts })
+      }}
+    >
+      {['minutes', 'grace', 'deadline', 'secure'].map((k) => (
+        <label key={k}>
+          {labels[k]}
+          <input
+            required={k !== 'secure'}
+            type={
+              k === 'deadline' ? 'time' : k === 'secure' ? 'checkbox' : 'number'
+            }
+            checked={!!r[k]}
+            value={String(r[k])}
+            onChange={(e) =>
+              R({
+                ...r,
+                [k]: k === 'secure' ? e.target.checked : e.target.value,
+              })
+            }
+          />
+        </label>
+      ))}
+      {shifts.map((x, i) => (
+        <div key={x.name} className="tools">
+          {x.name}
+          {['start_at', 'end_at'].map((k) => (
+            <input
+              key={k}
+              required
+              type="time"
+              value={x[k]}
+              onChange={(e) =>
+                S(
+                  shifts.map((v, j) =>
+                    j === i ? { ...v, [k]: e.target.value } : v,
+                  ),
+                )
+              }
+            />
+          ))}
+        </div>
+      ))}
+      <button>Salvar configurações</button>
+      <a download="ChaveHub.png" href={qr}>
+        <img src={qr} alt="QR Code do portal" /> Baixar QR Code do portal
+      </a>
+    </form>
+  )
+}
+export default function Admin() {
+  const [d, D] = useState<any>(),
+    [p, P] = useState(0),
+    [error, E] = useState(''),
+    [msg, M] = useState(''),
+    [modal, O] = useState<any>(),
+    [q, Q] = useState(''),
+    [menu, L] = useState(false),
+    [busy, B] = useState(false)
+  const last = useRef(''),
+    lock = useRef(false)
+  async function refresh() {
+    try {
+      const data = await api('dashboard')
+      const sig = data.moves
+        .map((m) => [m.id, status(m, data.now)].join())
+        .join('|')
+      if (last.current && sig !== last.current)
+        M('Atualização no claviculário • Confira as movimentações.')
+      last.current = sig || '-'
+      D(data)
+    } catch (e: any) {
+      if (e.message.includes('Identificação')) D(null)
+      else E(e.message)
+    }
+  }
+  useEffect(() => {
+    refresh()
+    let id = setInterval(() => {
+      if (!document.hidden && !lock.current) refresh()
+    }, 5000)
+    return () => clearInterval(id)
+  }, [])
+  async function run(action, data = {}) {
+    if (lock.current) return
+    lock.current = true
+    B(true)
+    E('')
+    M('')
+    try {
+      const result = await api(action, data)
+      if (action === 'logout') {
+        location.assign('/')
+        return
+      }
+      O(null)
+      if (result.activation)
+        alert('Código de ativação válido por 15 minutos: ' + result.activation)
+      if (action !== 'login') M('Operação concluída.')
+      await refresh()
+    } catch (e: any) {
+      E(e.message)
+    } finally {
+      B(false)
+      lock.current = false
+    }
+  }
+  function open(x) {
+    E('')
+    O(x)
+  }
+  const warning = error && <p role="alert">{error}</p>
+  if (d === undefined && !error)
+    return <main className="login">Carregando…</main>
+  if (!d)
+    return (
+      <main className="login">
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            run('login', Object.fromEntries(new FormData(e.currentTarget)))
+          }}
+        >
+          <Logo />
+          <h2>Área administrativa</h2>
+          <label>
+            E-mail
+            <input type="email" name="email" required />
+          </label>
+          <label>
+            Senha
+            <input type="password" name="password" required />
+          </label>
+          {warning}
+          <button disabled={busy}>Entrar</button>
+          <a className="link" href="/">
+            Portal do funcionário
+          </a>
+        </form>
+      </main>
+    )
+  const root = d.u.role === 'Superadministrador',
+    manage = root || d.u.role === 'Gestor',
+    operate = manage || d.u.role === 'Operador'
+  const table = tables[p],
+    found = table
+      ? d[table].filter((x) =>
+          JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
+        )
+      : []
+  function values(x) {
+    const base = { Código: x.code, Nome: x.name }
+    const active = x.active ? 'Ativo' : 'Inativo'
+    if (p === 3) {
+      const m = d.moves
+        .filter((m) => m.employee === x.code || m.returned_by === x.code)
+        .map((m) => m.finished || m.started)
+        .sort()
+        .pop()
+      return {
+        Registro: x.code,
+        Nome: x.name,
+        Setor: x.sector,
+        Cargo: x.job,
+        Email: x.email,
+        Status: active,
+        Cadastro: date(x.created),
+        Última: date(m),
+      }
+    }
+    if (p === 4)
+      return { ...base, Tipo: x.kind, Local: x.location, Status: active }
+    if (p === 5)
+      return { ...base, Ambiente: x.place, Posição: x.slot, Estado: x.state }
+    if (p === 6)
+      return {
+        Data: date(x.created),
+        Chave: x.key,
+        Tipo: x.kind,
+        Observações: x.notes,
+        Autor: x.actor,
+      }
+    return { Email: x.email, Nome: x.name, Perfil: x.role, Status: active }
+  }
+  const choices = {
+    state: states,
+    role: ['Superadministrador', 'Gestor', 'Operador', 'Visualizador'],
+    room: d.rooms.map((x) => x.code),
+    key: d.keys.map((x) => x.code),
+  }
+  const row = modal?.row,
+    m = modal?.move
+  const adjust = manage
+    ? (x) => open({ move: x, title: 'Ajustar movimentação • ' + x.key })
+    : null
+  return (
+    <div className="admin">
+      <aside className={menu ? 'show' : ''}>
+        <Logo />
+        {pages.map((name, i) => {
+          if (
+            (!root && [8, 9, 10].includes(i)) ||
+            (!manage && [3, 4, 5].includes(i)) ||
+            (!operate && [2, 6].includes(i)) ||
+            (d.u.role === 'Operador' && i === 7)
+          )
+            return null
+          const Icon = icons[i]
+          return (
+            <button
+              key={name}
+              className={p === i ? 'selected' : ''}
+              onClick={() => {
+                L(false)
+                if (i === 11) run('logout')
+                else {
+                  P(i)
+                  Q('')
+                  E('')
+                  M('')
+                }
+              }}
+            >
+              <Icon />
+              {name}
+            </button>
+          )
+        })}
+      </aside>
+      <main>
+        <div className="heading">
+          <button className="mobile" onClick={() => L(!menu)}>
+            <Menu />
+          </button>
+          <h2>{pages[p]}</h2>
+          <small>
+            {d.u.name} • {d.u.role}
+          </small>
+        </div>
+        {!modal && warning}
+        {msg && (
+          <button className="toast" onClick={() => M('')}>
+            {msg}
+            <X />
+          </button>
+        )}
+        {p < 2 && <Board d={d} open={open} full={!p} />}
+        {p === 2 && (
+          <div className="tools">
+            {['out', 'back'].map((v) => (
+              <button key={v} onClick={() => open({ flow: v })}>
+                {v === 'out' ? 'Retirada' : 'Devolução'} assistida
+              </button>
+            ))}
+          </div>
+        )}
+        {[0, 2, 7].includes(p) && (
+          <Reports d={d} adjust={adjust} exportable={d.u.role !== 'Operador'} />
+        )}
+        {table && (
+          <div className="box">
+            <div className="tools">
+              <input
+                type="search"
+                placeholder="Pesquisar"
+                value={q}
+                onChange={(e) => Q(e.target.value)}
+              />
+              <button
+                onClick={() =>
+                  open({ row: { active: true }, title: 'Novo registro' })
+                }
+              >
+                <Plus />
+                Cadastrar
+              </button>
+              {p === 3 && (
+                <>
+                  <button onClick={() => open({ import: true })}>
+                    Importar CSV
+                  </button>
+                  <button
+                    disabled={!found.length}
+                    onClick={() =>
+                      csv(
+                        found.map((x) => ({
+                          registro: x.code,
+                          nome: x.name,
+                          email: x.email,
+                          cargo: x.job,
+                          setor: x.sector,
+                          status: x.active ? 'ativo' : 'inativo',
+                        })),
+                        'funcionarios',
+                      )
+                    }
+                  >
+                    Exportar CSV
+                  </button>
+                </>
+              )}
+            </div>
+            <Table
+              rows={found.map(values)}
+              actions={
+                p === 6
+                  ? null
+                  : (i) => (
+                      <>
+                        {found[i].email !== d.u.email && (
+                          <button
+                            onClick={() =>
+                              open({
+                                row: found[i],
+                                edit: true,
+                                title: 'Editar cadastro',
+                              })
+                            }
+                          >
+                            Editar
+                          </button>
+                        )}
+                        {[3, 4, 5].includes(p) && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              open({
+                                history: {
+                                  field: { 3: 'employee', 4: 'room', 5: 'key' }[
+                                    p
+                                  ],
+                                  value: found[i].code,
+                                },
+                                title: found[i].name,
+                              })
+                            }
+                          >
+                            Histórico
+                          </button>
+                        )}
+                        {p === 3 && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              confirm(
+                                'Invalidar PIN e emitir código de ativação?',
+                              ) && run('reset', { code: found[i].code })
+                            }
+                          >
+                            Redefinir PIN
+                          </button>
+                        )}
+                      </>
+                    )
+              }
+            />
+          </div>
+        )}
+        {p === 9 && (
+          <Table
+            rows={d.logs.map((x) => ({
+              Data: date(x.created),
+              Autor: x.actor,
+              Ação: x.action,
+              Entidade: x.entity,
+              Justificativa: x.reason,
+              Antes: JSON.stringify(x.before_data),
+              Depois: JSON.stringify(x.after_data),
+            }))}
+          />
+        )}
+        {p === 10 && <Config d={d} run={run} />}
+      </main>
+      {modal && (
+        <div
+          className="shade"
+          onClick={(e) => {
+            if (!busy && e.target === e.currentTarget) open(null)
+          }}
+        >
+          <article>
+            <button className="link" onClick={() => open(null)} disabled={busy}>
+              <X />
+              Fechar
+            </button>
+            <h2>{modal.title}</h2>
+            {warning}
+            {modal.flow && (
+              <Flow
+                assisted
+                direction={modal.flow}
+                exit={() => {
+                  open(null)
+                  refresh()
+                }}
+              />
+            )}
+            {modal.import && <Import refresh={refresh} />}
+            {modal.history && (
+              <Reports
+                d={d}
+                history={modal.history}
+                exportable={d.u.role !== 'Operador'}
+              />
+            )}
+            {row && (
+              <form
+                className="box"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const data: any = Object.fromEntries(
+                    new FormData(e.currentTarget),
+                  )
+                  data.active = !!data.active
+                  run(p === 6 ? 'incident' : 'save', {
+                    row: data,
+                    table,
+                    edit: modal.edit,
+                    batch: p === 5 && !modal.edit,
+                  })
+                }}
+              >
+                {fields[table].split(' ').map((k) => {
+                  const required =
+                    ['code', 'name', 'key', 'room', 'role', 'state'].includes(
+                      k,
+                    ) ||
+                    (p === 8 &&
+                      (k === 'email' || (k === 'password' && !modal.edit))) ||
+                    (p === 6 && ['kind', 'notes'].includes(k))
+                  return (
+                    <label key={k}>
+                      {p === 3 && k === 'code'
+                        ? 'Registro funcional'
+                        : labels[k]}
+                      {p === 5 &&
+                        k === 'code' &&
+                        !modal.edit &&
+                        ' (separe por vírgula para cadastrar em lote)'}
+                      {required ? ' *' : ''}
+                      {choices[k] ? (
+                        <select required name={k} defaultValue={row[k]}>
+                          {choices[k].map((v) => (
+                            <option key={v} value={v}>
+                              {k === 'room'
+                                ? v +
+                                  ' • ' +
+                                  d.rooms.find((x) => x.code === v)?.name
+                                : v}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          name={k}
+                          required={required}
+                          autoComplete="off"
+                          readOnly={
+                            modal.edit &&
+                            (k === 'code' || (p === 8 && k === 'email'))
+                          }
+                          type={
+                            k === 'active'
+                              ? 'checkbox'
+                              : k === 'minutes'
+                                ? 'number'
+                                : ['email', 'password'].includes(k)
+                                  ? k
+                                  : 'text'
+                          }
+                          defaultChecked={
+                            k === 'active' ? row.active : undefined
+                          }
+                          defaultValue={k === 'active' ? undefined : row[k]}
+                          pattern={
+                            p === 3 && k === 'code' ? '[0-9]{5}' : undefined
+                          }
+                          list={p === 4 && k === 'kind' ? 'types' : undefined}
+                        />
+                      )}
+                    </label>
+                  )
+                })}
+                <datalist id="types">
+                  {Array.from(
+                    new Set([
+                      'Sala de aula',
+                      'Laboratório de informática',
+                      'Laboratório técnico',
+                      'Auditório',
+                      'Sala administrativa',
+                      'Almoxarifado',
+                      'Outros',
+                      ...d.rooms.map((x) => x.kind),
+                    ]),
+                  ).map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </datalist>
+                <button disabled={busy}>Salvar</button>
+              </form>
+            )}
+            {m && (
+              <form
+                className="box"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  run('adjust', {
+                    id: m.id,
+                    ...Object.fromEntries(new FormData(e.currentTarget)),
+                  })
+                }}
+              >
+                <select name="op" required>
+                  {!m.finished && (
+                    <>
+                      <option value="extend">Prorrogar</option>
+                      <option value="close">Autorizar devolução</option>
+                    </>
+                  )}
+                  {root && (
+                    <option value="correct">
+                      Corrigir funcionário da retirada
+                    </option>
+                  )}
+                </select>
+                <label>
+                  Minutos para prorrogar
+                  <input
+                    name="minutes"
+                    type="number"
+                    min="1"
+                    defaultValue={30}
+                  />
+                </label>
+                <label>
+                  Registro de quem devolve ou novo responsável
+                  <input name="code" pattern="[0-9]{5}" />
+                </label>
+                <label>
+                  Justificativa
+                  <input name="reason" required />
+                </label>
+                <button disabled={busy}>Confirmar ajuste</button>
+              </form>
+            )}
+          </article>
+        </div>
+      )}
+    </div>
+  )
+}

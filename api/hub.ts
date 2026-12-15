@@ -1,0 +1,340 @@
+import { db, hash, valid, digest } from '../db.js'
+import { randomBytes } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+class Failure extends Error {}
+function check(ok: any, msg = 'Dados inválidos. Confira os campos.') {
+  if (!ok) throw new Failure(msg)
+}
+const str = (x: any) => (typeof x === 'string' ? x.trim() : '')
+const fields = {
+  employees: 'code name email job sector active',
+  rooms: 'code name description kind location active notes minutes',
+  keys: 'code name room slot kind state notes',
+  admin_users: 'email name role active',
+}
+const pick = (row, keys) =>
+  Object.fromEntries(keys.split(' ').map((k) => [k, row[k] ?? '']))
+function employee(row) {
+  const e = pick(row, fields.employees)
+  check(
+    /^\d{5}$/.test(str(e.code)) &&
+      str(e.name) &&
+      typeof e.active === 'boolean' &&
+      (!e.email || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.email)),
+  )
+  return e
+}
+const deny = 'Identificação inválida ou acesso não autorizado.'
+export default async function handler(
+  req: IncomingMessage & { body?: any },
+  res: ServerResponse,
+) {
+  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'private, no-store')
+  try {
+    check(
+      req.method === 'POST' &&
+        req.headers['content-type'] === 'application/json' &&
+        (!req.headers.origin ||
+          new URL(req.headers.origin).host === req.headers.host),
+      deny,
+    )
+    let b = req.body
+    if (!b) {
+      let raw = ''
+      req.setEncoding('utf8')
+      for await (const c of req) {
+        raw += c
+        check(raw.length < 2000000)
+      }
+      b = JSON.parse(raw)
+    }
+    const { action: a, code, pin = '', row: r, table: t } = b
+    const token = digest(
+      req.headers.cookie?.match(/(?:^|; )ch=([a-f0-9]+)/)?.[1] || '',
+    )
+    if (['login', 'identify', 'move', 'pin'].includes(a)) {
+      const ip = process.env.VERCEL
+        ? req.headers['x-vercel-forwarded-for'] ||
+          req.headers['x-forwarded-for']
+        : req.socket.remoteAddress
+      const [x] =
+        await db`insert into chavehub.attempts values(${digest(String(ip))},1,now()+interval '1 minute') on conflict(id) do update set n=case when attempts.until_at<now() then 1 else attempts.n+1 end,until_at=case when attempts.until_at<now() then excluded.until_at else attempts.until_at end returning n`
+      check(x.n <= 45, 'Muitas tentativas. Aguarde um minuto.')
+    }
+    const result = await db.begin(async (sql: any) => {
+      await sql`set local search_path=chavehub`
+      await sql`set local time zone 'America/Sao_Paulo'`
+      const [cfg] = await sql`select * from settings`
+      if (a === 'mode') return { secure: cfg.secure }
+      if (a === 'login') {
+        const [user] =
+          await sql`select * from admin_users where email=${str(b.email).toLowerCase()} and active`
+        check(valid(str(b.password), user?.secret), deny)
+        const key = randomBytes(32).toString('hex')
+        await sql`delete from sessions where expires<now()`
+        await sql`insert into sessions values(${digest(key)},${user.email},now()+interval '8 hours')`
+        res.setHeader(
+          'Set-Cookie',
+          'ch=' +
+            key +
+            '; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800' +
+            (process.env.VERCEL ? '; Secure' : ''),
+        )
+        return {}
+      }
+      const [u] =
+        await sql`select email,name,role from sessions join admin_users using(email) where token=${token} and expires>now() and active`
+      const root = u?.role === 'Superadministrador',
+        manage = root || u?.role === 'Gestor',
+        operate = manage || u?.role === 'Operador'
+      let actor = u?.email
+      async function log(entity, before, after, reason = '') {
+        await sql`insert into audit_logs(actor,action,entity,before_data,after_data,reason) values(${actor},${a},${String(entity)},${before ? sql.json(before) : null},${after ? sql.json(after) : null},${reason})`
+      }
+      if (['identify', 'move', 'pin'].includes(a)) {
+        check(typeof code === 'string' && /^\d{5}$/.test(code), deny)
+        const [e] =
+          await sql`select *,expires>now() as fresh from employees where code=${code} and active for update`
+        if (b.assisted) {
+          check(operate && e, deny)
+        } else {
+          actor = code
+          if (cfg.secure)
+            check(
+              valid(str(pin), a === 'pin' && e?.fresh ? e.activation : e?.pin),
+              deny,
+            )
+          check(e, deny)
+        }
+        if (a === 'pin') {
+          check(
+            cfg.secure &&
+              !b.assisted &&
+              /^\d{6}$/.test(str(b.next)) &&
+              b.next !== pin,
+          )
+          await sql`update employees set pin=${hash(b.next)},activation=null,expires=null where code=${code}`
+          await log(code, null, 'PIN alterado')
+          return {}
+        }
+        const back = b.direction === 'back'
+        check(back || b.direction === 'out')
+        if (a === 'identify') {
+          const options = back
+            ? await sql`select id,key as code,label as name,place from transactions where employee=${code} and finished is null`
+            : await sql`select k.code,k.name,r.name as place,k.slot from keys k join rooms r on k.room=r.code where r.active and k.state='Disponível' and not exists(select 1 from transactions where key=k.code and finished is null) order by r.name,k.code`
+          return { name: e.name, options }
+        }
+        check(
+          Array.isArray(b.items) && b.items.length > 0 && b.items.length <= 100,
+        )
+        for (const item of b.items.sort((x, y) =>
+          String(x.code).localeCompare(y.code),
+        )) {
+          const key = str(item.code)
+          let m
+          if (back) {
+            ;[m] =
+              await sql`update transactions set finished=now(),returned_by=${code} where id=${item.id} and key=${key} and employee=${code} and finished is null returning *`
+          } else {
+            ;[m] =
+              await sql`insert into transactions(key,employee,holder,room,place,label,shift,due)
+ select k.code,${code},${e.name},r.code,r.name,k.name,
+ coalesce((select name from shifts where date_trunc('minute',localtimestamp)::time between start_at and end_at limit 1),'Fora de turno'),
+ least(now()+make_interval(mins=>coalesce(r.minutes,s.minutes)),(current_date+s.deadline + case when localtime>s.deadline then interval '1 day' else interval '0' end)::timestamptz)+make_interval(mins=>s.grace)
+ from keys k join rooms r on k.room=r.code cross join settings s where k.code=${key} and k.state='Disponível' and r.active for share of k,r on conflict do nothing returning *`
+          }
+          check(
+            m,
+            'Chave indisponível ou movimentação já concluída. Consulte novamente.',
+          )
+          await log('Movimento ' + m.id, null, m)
+        }
+        return { success: true }
+      }
+      check(u, deny)
+      if (a === 'logout') {
+        await sql`delete from sessions where token=${token}`
+        return {}
+      }
+      if (a === 'dashboard') {
+        await sql`insert into notifications(movement) select id from transactions where finished is null and due<now() on conflict do nothing`
+        return {
+          u,
+          now: new Date(),
+          cfg: root ? cfg : null,
+          shifts: root ? await sql`select * from shifts order by start_at` : [],
+          keys: await sql`select k.*,r.name as place,r.active from keys k join rooms r on r.code=k.room order by k.code`,
+          moves: await sql`select * from transactions order by id desc`,
+          employees: manage
+            ? await sql`select code,name,email,job,sector,active,created from employees order by name`
+            : [],
+          rooms: manage ? await sql`select * from rooms order by name` : [],
+          incidents: await sql`select * from incidents order by id desc`,
+          admin_users: root
+            ? await sql`select email,name,role,active from admin_users`
+            : [],
+          logs: root
+            ? await sql`select * from audit_logs order by id desc limit 500`
+            : [],
+        }
+      }
+      if (a === 'incident') {
+        check(operate && str(r.notes) && str(r.kind), deny)
+        await sql`insert into incidents(key,kind,notes,actor) values(${r.key},${r.kind},${r.notes},${actor})`
+        await log(r.key, null, r)
+        return {}
+      }
+      check(manage, deny)
+      if (a === 'reset') {
+        const activation = randomBytes(8).toString('hex')
+        check(
+          (
+            await sql`update employees set activation=${hash(activation)},pin=null,expires=now()+interval '15 minutes' where code=${code} returning code`
+          ).length,
+        )
+        await log(code, null, 'Ativação emitida')
+        return { activation }
+      }
+      if (a === 'adjust') {
+        check(str(b.reason) && ['extend', 'close', 'correct'].includes(b.op))
+        const [old] =
+          await sql`select * from transactions where id=${b.id} for update`
+        check(old)
+        let changed
+        if (b.op === 'extend') {
+          check(+b.minutes > 0 && !old.finished)
+          ;[changed] =
+            await sql`update transactions set due=greatest(now(),due)+make_interval(mins=>${b.minutes}) where id=${b.id} returning *`
+        } else if (b.op === 'close') {
+          check(!old.finished)
+          ;[changed] =
+            await sql`update transactions set finished=now(), returned_by=(select code from employees where active and code=${code}) where id=${b.id} returning *`
+        } else {
+          check(root, deny)
+          ;[changed] =
+            await sql`update transactions set employee=e.code,holder=e.name from employees e where e.code=${code} and id=${b.id} returning transactions.*`
+        }
+        check(changed)
+        await log(b.id, old, changed, b.reason)
+        return {}
+      }
+      if (a === 'config') {
+        check(root, deny)
+        const before = await sql`select * from shifts`
+        check(b.shifts?.length === 3)
+        for (const v of b.shifts)
+          check(
+            (
+              await sql`update shifts set start_at=${v.start_at},end_at=${v.end_at} where name=${v.name} returning name`
+            ).length,
+          )
+        check(
+          !(
+            await sql`select 1 from shifts a join shifts b on a.name<>b.name and a.start_at between b.start_at and b.end_at`
+          ).length,
+          'Turnos sobrepostos.',
+        )
+        const [newCfg] =
+          await sql`update settings set ${sql(pick(r, 'secure minutes grace deadline'))} returning *`
+        await log(
+          'Configurações',
+          { cfg, before },
+          { newCfg, shifts: b.shifts },
+        )
+        return {}
+      }
+      if (a === 'import') {
+        check(Array.isArray(b.rows) && b.rows.length <= 1000)
+        const rejected: any[] = [],
+          seen = new Set()
+        let count = 0
+        for (const [i, row] of b.rows.entries()) {
+          try {
+            const e = employee(row)
+            check(
+              !row.error && !seen.has(e.code),
+              row.error || 'Duplicado no arquivo',
+            )
+            seen.add(e.code)
+            const [old] =
+              await sql`select code,name,email,job,sector,active from employees where code=${e.code} for update`
+            check(!old || b.update, 'Já cadastrado')
+            if (!b.preview) {
+              if (old)
+                await sql`update employees set ${sql(e)} where code=${e.code}`
+              else await sql`insert into employees ${sql(e)}`
+              await log(e.code, old, e)
+            }
+            count++
+          } catch (err) {
+            if (!(err instanceof Failure)) throw err
+            rejected.push({
+              linha: i + 2,
+              registro: row.code,
+              motivo: err.message,
+            })
+          }
+        }
+        return { count, rejected }
+      }
+      check(
+        a === 'save' &&
+          Object.hasOwn(fields, t) &&
+          (root || ['employees', 'rooms', 'keys'].includes(t)),
+        deny,
+      )
+      const user = t === 'admin_users',
+        id = user ? 'email' : 'code'
+      const entries =
+        t === 'keys' && b.batch ? String(r.code).split(',') : [r[id]]
+      check(entries.length <= 100)
+      for (const value of entries) {
+        const data = t === 'employees' ? employee(r) : pick(r, fields[t])
+        data[id] = str(value)
+        if (user) data.email = data.email.toLowerCase()
+        check(data[id] && str(data.name) && (!user || data.email !== actor))
+        if (t === 'rooms' && !data.minutes) data.minutes = null
+        const [old] =
+          await sql`select ${sql(fields[t].split(' '))} from ${sql(t)} where ${sql(id)}=${data[id]} for update`
+        check(
+          !!old === !!b.edit,
+          'Código já cadastrado ou registro inexistente.',
+        )
+        const write = { ...data }
+        if (user) {
+          check(old || str(r.password))
+          if (str(r.password)) {
+            check(str(r.password).length >= 12)
+            write.secret = hash(str(r.password))
+          }
+          await sql`delete from sessions where email=${data.email}`
+        }
+        if (old)
+          await sql`update ${sql(t)} set ${sql(write)} where ${sql(id)}=${data[id]}`
+        else await sql`insert into ${sql(t)} ${sql(write)}`
+        if (
+          t === 'keys' &&
+          old?.state !== data.state &&
+          ['Extraviada', 'Manutenção'].includes(data.state)
+        )
+          await sql`insert into incidents(key,kind,notes,actor) values(${data.code},${data.state},${data.notes},${actor})`
+        await log(t + '/' + data[id], old, data)
+      }
+      return {}
+    })
+    res.end(JSON.stringify(result))
+  } catch (err) {
+    res.statusCode = 400
+    if (!(err instanceof Failure)) console.error('Erro API', (err as any)?.code)
+    res.end(
+      JSON.stringify({
+        error:
+          err instanceof Failure
+            ? err.message
+            : 'Operação não confirmada. Confira os dados e tente novamente.',
+      }),
+    )
+  }
+}
