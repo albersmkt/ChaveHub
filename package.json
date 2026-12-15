@@ -8,7 +8,8 @@
     "dev": "vite",
     "setup": "tsx setup.ts",
     "pg": "node local.mjs",
-    "vercel-build": "node deploy.mjs"
+    "vercel-build": "node deploy.mjs",
+    "seed": "tsx seed.ts"
   },
   "repository": {
     "type": "git",

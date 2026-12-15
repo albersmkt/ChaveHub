@@ -10,3 +10,5 @@ if (
   process.env.CHAVEHUB_SETUP === '1'
 )
   run('setup')
+
+if (process.env.VERCEL_ENV === 'production') run('seed')

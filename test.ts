@@ -143,6 +143,32 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     (await api('identify', { ...out, pin: '654321' })).options.length,
     2,
   )
+  const seed = () => execFileSync('node', ['--import', 'tsx', 'seed.ts'])
+  seed()
+  const numbers = Array.from({ length: 29 }, (_, i) => String(i + 1))
+  const options = (await api('identify', { ...out, pin: '654321' })).options
+  assert.deepEqual(
+    options.slice(0, 29).map((x) => x.code),
+    numbers,
+  )
+  assert.deepEqual(
+    options.slice(0, 29).map((x) => x.place),
+    numbers.map((n) => 'Sala ' + n),
+  )
+  const sala = (await api('dashboard')).rooms.find((x) => x.code === '1')
+  assert.equal(sala.description, '')
+  assert.deepEqual(
+    await api('save', {
+      table: 'rooms',
+      edit: true,
+      row: { ...sala, description: 'Aulas' },
+    }),
+    {},
+  )
+  seed()
+  const after = await api('dashboard')
+  assert.equal(after.rooms.find((x) => x.code === '1').description, 'Aulas')
+  assert.equal(after.keys.filter((x) => numbers.includes(x.room)).length, 29)
   const viewer = {
     name: 'Viewer',
     email: 'v@example.org',

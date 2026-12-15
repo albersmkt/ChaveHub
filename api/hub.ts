@@ -123,7 +123,7 @@ export default async function handler(
         if (a === 'identify') {
           const options = back
             ? await sql`select id,key as code,label as name,place from transactions where employee=${code} and finished is null`
-            : await sql`select k.code,k.name,r.name as place,k.slot from keys k join rooms r on k.room=r.code where r.active and k.state='Disponível' and not exists(select 1 from transactions where key=k.code and finished is null) order by r.name,k.code`
+            : await sql`select k.code,k.name,r.name as place,k.slot from keys k join rooms r on k.room=r.code where r.active and k.state='Disponível' and not exists(select 1 from transactions where key=k.code and finished is null) order by case when r.code ~ '^[0-9]+$' then r.code::numeric end, r.name,k.code`
           return { name: e.name, options }
         }
         check(
@@ -165,12 +165,12 @@ export default async function handler(
           now: new Date(),
           cfg: root ? cfg : null,
           shifts: root ? await sql`select * from shifts order by start_at` : [],
-          keys: await sql`select k.*,r.name as place,r.active from keys k join rooms r on r.code=k.room order by k.code`,
+          keys: await sql`select k.*,r.name as place,r.active from keys k join rooms r on r.code=k.room order by case when k.code ~ '^[0-9]+$' then k.code::numeric end, k.code`,
           moves: await sql`select * from transactions order by id desc`,
           employees: manage
             ? await sql`select code,name,email,job,sector,active,created from employees order by name`
             : [],
-          rooms: manage ? await sql`select * from rooms order by name` : [],
+          rooms: manage ? await sql`select * from rooms order by case when code ~ '^[0-9]+$' then code::numeric end, name` : [],
           incidents: await sql`select * from incidents order by id desc`,
           admin_users: root
             ? await sql`select email,name,role,active from admin_users`
