@@ -40,3 +40,7 @@ Consulte o e-mail e senha locais no arquivo privado `.env`. Para reiniciar, suba
 Após a instalação, o build de produção executa `npm run seed`. Para reproduzir no banco local, execute o mesmo comando após `npm run setup`. A carga inicial cria salas numeradas com descrição em branco, preserva cadastros existentes e adiciona uma chave principal aos ambientes ativos que ainda não possuem chaves. A posição física fica em branco para conferência. Um registro de conclusão na auditoria impede que novas publicações repitam a carga.
 
 Gestores e superadministradores podem excluir uma sala e todas as suas chaves em Salas e ambientes → Excluir. Movimentações ou ocorrências impedem a exclusão. Nesse caso, use Editar e desmarque Ativo. A exclusão fica na auditoria. Se já usa o papel opcional chavehub_app, reaplique privileges.sql como proprietário para conceder a permissão de exclusão.
+
+## Teste do portal
+
+A carga inicial também cria uma única vez três docentes fictícios ativos. No painel, pesquise por Teste em Funcionários e consulte a coluna Registro. Os números de cinco dígitos são gerados separadamente em cada banco. O modo simplificado aceita o registro sozinho. O modo seguro mantém a exigência de PIN. Após devolver as chaves de teste, edite os três cadastros e desmarque Ativo. Novos deploys preservam a inativação.

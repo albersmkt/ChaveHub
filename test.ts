@@ -149,6 +149,41 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   )
   const seed = () => execFileSync('node', ['--import', 'tsx', 'seed.ts'])
   seed()
+  const samples = (await api('dashboard')).employees.filter(
+    (e) => e.sector === 'Testes',
+  )
+  assert.equal(samples.length, 3)
+  assert.ok(
+    (await api('identify', { code: samples[0].code, direction: 'out' })).error,
+  )
+  assert.deepEqual(
+    await api('config', { row: { ...d.cfg, secure: false }, shifts: d.shifts }),
+    {},
+  )
+  for (const { code, name } of samples) {
+    assert.match(code, /^[0-9]{5}$/)
+    const data = { code, direction: 'out', items: [{ code: '1' }] }
+    assert.equal((await api('identify', data, false)).name, name)
+    assert.ok((await api('move', data, false)).success)
+    const back = { code, direction: 'back' }
+    const { options } = await api('identify', back, false)
+    assert.equal(options[0].code, '1')
+    assert.ok((await api('move', { ...back, items: options }, false)).success)
+  }
+  assert.deepEqual(
+    await api('save', {
+      table: 'employees',
+      edit: true,
+      row: { ...samples[0], active: false },
+    }),
+    {},
+  )
+  seed()
+  const repeated = (await api('dashboard')).employees.filter(
+    (e) => e.sector === 'Testes',
+  )
+  assert.equal(repeated.length, 3)
+  assert.equal(repeated.find((e) => e.code === samples[0].code).active, false)
   const numbers = Array.from({ length: 29 }, (_, i) => String(i + 1))
   const options = (await api('identify', { ...out, pin: '654321' })).options
   assert.deepEqual(
