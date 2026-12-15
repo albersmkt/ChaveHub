@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto'
 import { db } from './db.js'
 
 try {
+  await db.unsafe(readFileSync('manual.sql', 'utf8'))
   await db.unsafe(readFileSync('rooms.sql', 'utf8'))
   // Os registros de acesso são gerados no banco de destino, sem exposição no build.
   await db.begin(async (sql) => {

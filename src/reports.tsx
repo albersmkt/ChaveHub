@@ -128,16 +128,14 @@ export function Import({ refresh }) {
       {rows.length > 0 && (
         <>
           <Table
-            rows={rows
-              .slice(0, 10)
-              .map((x) => ({
-                Registro: x.code,
-                Nome: x.name,
-                Email: x.email,
-                Cargo: x.job,
-                Setor: x.sector,
-                Status: x.error || (x.active ? 'Ativo' : 'Inativo'),
-              }))}
+            rows={rows.slice(0, 10).map((x) => ({
+              Registro: x.code,
+              Nome: x.name,
+              Email: x.email,
+              Cargo: x.job,
+              Setor: x.sector,
+              Status: x.error || (x.active ? 'Ativo' : 'Inativo'),
+            }))}
           />
           <label className="option">
             <input
@@ -184,6 +182,7 @@ export function Reports({
   d,
   history = null as any,
   adjust = null as any,
+  canCorrect = false,
   exportable = true,
 }) {
   const [q, Q] = useState(''),
@@ -221,11 +220,12 @@ export function Reports({
         Turno: m.shift,
         Ambiente: m.place,
         Chave: m.key,
-        Registro: m.employee,
-        Funcionário: m.holder,
+        Registro: m.employee ?? 'Externo',
+        Responsável: m.holder,
+        Motivo: m.purpose || '—',
         Retirada: date(m.started).slice(-8),
         Devolução: date(m.finished),
-        'Devolvida por': m.returned_by,
+        'Devolvida por': m.returned_by ?? m.returned_name ?? '—',
         Minutos: mins(m.started, m.finished || d.now),
         Status: status(m, d.now),
         'Atraso (min)': mins(m.due, m.finished || d.now),
@@ -328,7 +328,10 @@ export function Reports({
         rows={rows}
         actions={
           !losses && adjust
-            ? (i) => <button onClick={() => adjust(list[i])}>Ajustar</button>
+            ? (i) =>
+                !list[i].finished || (canCorrect && list[i].employee) ? (
+                  <button onClick={() => adjust(list[i])}>Ajustar</button>
+                ) : null
             : null
         }
       />

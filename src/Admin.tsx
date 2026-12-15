@@ -178,7 +178,7 @@ function Board({ d, open, full }) {
     ),
     'Retiradas hoje': d.moves.filter((m) => today(m.started)).length,
     'Devoluções hoje': d.moves.filter((m) => today(m.finished)).length,
-    'Com chaves': new Set(active.map((m) => m.employee)).size,
+    'Com chaves': new Set(active.map((m) => m.employee ?? m.holder)).size,
   }
   return (
     <>
@@ -449,6 +449,9 @@ export default function Admin() {
   }
   const row = modal?.row,
     m = modal?.move
+  const selectedKey =
+    modal?.history?.field === 'key' &&
+    d.keys.find((k) => k.code === modal.history.value)
   const pending =
     modal?.history?.field === 'key' &&
     d.moves.find((x) => x.key === modal.history.value && !x.finished)
@@ -539,7 +542,12 @@ export default function Admin() {
           </div>
         )}
         {[0, 2, 7].includes(p) && (
-          <Reports d={d} adjust={adjust} exportable={d.u.role !== 'Operador'} />
+          <Reports
+            d={d}
+            adjust={adjust}
+            canCorrect={root}
+            exportable={d.u.role !== 'Operador'}
+          />
         )}
         {p === 4 && (
           <p>
@@ -735,13 +743,109 @@ export default function Admin() {
               />
             )}
             {modal.import && <Import refresh={refresh} />}
+            {manage &&
+              selectedKey?.active &&
+              selectedKey.state === 'Disponível' &&
+              !pending && (
+                <section className="box">
+                  {!modal.manual ? (
+                    <button onClick={() => open({ ...modal, manual: true })}>
+                      <KeyRound /> Retirada manual
+                    </button>
+                  ) : (
+                    <form
+                      className="manualForm"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        run('manual', {
+                          key: selectedKey.code,
+                          ...Object.fromEntries(new FormData(e.currentTarget)),
+                        })
+                      }}
+                    >
+                      <h3>Retirada manual</h3>
+                      <label>
+                        Quem vai receber a chave?
+                        <select
+                          value={modal.staff ? 'staff' : 'external'}
+                          onChange={(e) =>
+                            O({ ...modal, staff: e.target.value === 'staff' })
+                          }
+                        >
+                          <option value="external">
+                            Prestador de serviço ou visitante
+                          </option>
+                          <option value="staff">Funcionário cadastrado</option>
+                        </select>
+                      </label>
+                      {modal.staff ? (
+                        <label>
+                          Funcionário
+                          <select name="code" required defaultValue="">
+                            <option value="">Selecione o funcionário</option>
+                            {d.employees
+                              .filter((x) => x.active)
+                              .map((x) => (
+                                <option key={x.code} value={x.code}>
+                                  {x.name} ({x.code})
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <label>
+                          Nome do responsável
+                          <input
+                            name="holder"
+                            required
+                            maxLength={120}
+                            placeholder="Nome do técnico ou visitante"
+                          />
+                        </label>
+                      )}
+                      <label>
+                        Motivo da retirada
+                        <input
+                          name="purpose"
+                          required
+                          maxLength={300}
+                          list="purposes"
+                          placeholder="Ex. Manutenção do ar-condicionado"
+                        />
+                      </label>
+                      <datalist id="purposes">
+                        {[
+                          'Manutenção do ar-condicionado',
+                          'Manutenção elétrica',
+                          'Limpeza',
+                          'Vistoria',
+                        ].map((x) => (
+                          <option key={x} value={x} />
+                        ))}
+                      </datalist>
+                      <button disabled={busy}>
+                        {busy ? 'Registrando…' : 'Confirmar retirada'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="link"
+                        onClick={() => open({ ...modal, manual: false })}
+                      >
+                        Cancelar
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
             {pending && adjust && (
               <section className="box">
                 <b>
                   Com {pending.holder} desde {date(pending.started)}
                 </b>
+                {pending.purpose && <p>Motivo — {pending.purpose}</p>}
                 <p>
-                  Se a chave ainda está com o funcionário, mantenha a retirada
+                  Se a chave ainda está com o responsável, mantenha a retirada
                   aberta e solicite a entrega.
                 </p>
                 <button onClick={() => adjust(pending, 'close')}>
@@ -901,7 +1005,8 @@ export default function Admin() {
                 }}
               >
                 <p>
-                  Retirada por {m.holder} ({m.employee}) em {date(m.started)}
+                  Retirada por {m.holder} {m.employee && '(' + m.employee + ')'}{' '}
+                  em {date(m.started)}
                 </p>
                 <label>
                   O que deseja fazer?
@@ -917,7 +1022,7 @@ export default function Admin() {
                         <option value="close">Registrar devolução</option>
                       </>
                     )}
-                    {root && (
+                    {root && m.employee && (
                       <option value="correct">
                         Corrigir funcionário da retirada
                       </option>
@@ -940,18 +1045,27 @@ export default function Admin() {
                   <>
                     <label>
                       Quem entregou a chave?
-                      <select name="code" required defaultValue={m.employee}>
-                        <option value={m.employee}>
-                          {m.holder} ({m.employee})
-                        </option>
-                        {d.employees
-                          .filter((x) => x.active && x.code !== m.employee)
-                          .map((x) => (
-                            <option key={x.code} value={x.code}>
-                              {x.name} ({x.code})
-                            </option>
-                          ))}
-                      </select>
+                      {m.employee ? (
+                        <select name="code" required defaultValue={m.employee}>
+                          <option value={m.employee}>
+                            {m.holder} ({m.employee})
+                          </option>
+                          {d.employees
+                            .filter((x) => x.active && x.code !== m.employee)
+                            .map((x) => (
+                              <option key={x.code} value={x.code}>
+                                {x.name} ({x.code})
+                              </option>
+                            ))}
+                        </select>
+                      ) : (
+                        <input
+                          name="delivered"
+                          required
+                          maxLength={120}
+                          defaultValue={m.holder}
+                        />
+                      )}
                     </label>
                     <p>
                       O sistema usará o horário atual. Se a entrega ocorreu

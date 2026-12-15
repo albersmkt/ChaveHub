@@ -400,3 +400,11 @@ aside button svg {
     gap: 10px;
   }
 }
+.manualForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.manualForm label {
+  grid-template-columns: minmax(0, 1fr);
+}

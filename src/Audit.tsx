@@ -43,6 +43,7 @@ function changes(before, after) {
 export function describeLog(log, people: Map<string, string>) {
   const { action, entity, actor, before_data: old, after_data: data } = log
   const person = (code, name = '') => {
+    if (!code) return name || 'Externo'
     const display = name || people.get(code)
     return display ? display + ' (' + code + ')' : code
   }
@@ -53,7 +54,7 @@ export function describeLog(log, people: Map<string, string>) {
     details,
     author,
   })
-  if (action === 'move' || action === 'adjust') {
+  if (action === 'move' || action === 'manual' || action === 'adjust') {
     const key = `${data.place} · Chave ${data.key} (${data.label})`
     const holder = person(data.employee, data.holder)
     const info = [
@@ -75,10 +76,12 @@ export function describeLog(log, people: Map<string, string>) {
       )
     const assisted = action === 'move' && actor !== data.employee
     if (data.finished) {
-      const returned = person(
-        data.returned_by,
-        data.returned_by === data.employee ? data.holder : '',
-      )
+      const returned =
+        data.returned_name ||
+        person(
+          data.returned_by,
+          data.returned_by === data.employee ? data.holder : '',
+        )
       return entry(
         action === 'adjust'
           ? 'Devolução registrada pela gestão'
@@ -86,14 +89,22 @@ export function describeLog(log, people: Map<string, string>) {
             ? 'Devolução assistida'
             : 'Devolução',
         `${returned} devolveu a chave ${data.key} (${data.place}).` +
-          (data.returned_by !== data.employee
+          ((
+            data.returned_name
+              ? data.returned_name !== data.holder
+              : data.returned_by !== data.employee
+          )
             ? ' Retirada por ' + holder + '.'
             : ''),
         [...info, 'Devolução registrada em ' + date(data.finished)],
       )
     }
     return entry(
-      assisted ? 'Retirada assistida' : 'Retirada',
+      action === 'manual'
+        ? 'Retirada manual'
+        : assisted
+          ? 'Retirada assistida'
+          : 'Retirada',
       `${holder} retirou a chave ${data.key} (${data.place}).`,
       info,
     )

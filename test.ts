@@ -271,6 +271,59 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     {},
   )
   assert.match((await removeRoom('28', 'Sala 28', ['28'])).error, /ocorrências/)
+  const manual = {
+    key: '10',
+    holder: 'Técnico de teste',
+    purpose: 'Manutenção do ar-condicionado',
+  }
+  assert.ok((await api('manual', manual, false)).error)
+  assert.ok((await api('manual', { ...manual, purpose: ' ' })).error)
+  const attempts = await Promise.all([
+    api('manual', manual),
+    api('manual', manual),
+  ])
+  assert.equal(attempts.filter((x) => x.success).length, 1)
+  const service = await api('dashboard')
+  const job = service.moves[0]
+  assert.equal(job.employee, null)
+  assert.equal(job.purpose, manual.purpose)
+  assert.equal(job.issued_by, service.u.email)
+  assert.equal(describeLog(service.logs[0], new Map()).title, 'Retirada manual')
+  assert.ok(
+    (await api('move', { ...out, items: [{ code: '10' }] }, false)).error,
+  )
+  assert.ok(
+    (await api('adjust', { ...close, id: job.id, received: 'yes' })).error,
+  )
+  assert.deepEqual(
+    await api('adjust', {
+      ...close,
+      id: job.id,
+      received: 'yes',
+      delivered: manual.holder,
+    }),
+    {},
+  )
+  const returned = await api('dashboard')
+  assert.equal(returned.moves[0].returned_name, manual.holder)
+  assert.ok(!describeLog(returned.logs[0], new Map()).summary.includes('false'))
+  assert.ok((await api('manual', { ...manual, code: samples[0].code })).error)
+  assert.ok((await api('manual', { ...manual, code: samples[1].code })).success)
+  const regular = (await api('dashboard')).moves[0]
+  assert.equal(regular.holder, samples[1].name)
+  assert.ok(
+    (
+      await api(
+        'move',
+        {
+          direction: 'back',
+          code: regular.employee,
+          items: [{ code: '10', id: regular.id }],
+        },
+        false,
+      )
+    ).success,
+  )
   const viewer = {
     name: 'Viewer',
     email: 'v@example.org',
@@ -280,6 +333,7 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   }
   assert.deepEqual(await save('admin_users', viewer), {})
   await api('login', viewer)
+  assert.ok((await api('manual', manual)).error)
   assert.ok((await removeRoom('27', 'Sala 27', ['27'])).error)
   assert.ok((await save('employees', rows[0])).error)
   assert.equal((await api('dashboard')).logs.length, 0)

@@ -48,3 +48,9 @@ A carga inicial também cria uma única vez três docentes fictícios ativos. No
 ## Devolução pendente
 
 Em Monitoramento de chaves, selecione a sala. Se a chave continua com o funcionário, solicite a entrega e mantenha a retirada aberta. Registre uma ocorrência se necessário. Use Prorrogar prazo apenas se houver autorização. Se o Patrimônio já recebeu a chave, gestores e superadministradores podem selecionar Registrar devolução, conferir quem a entregou e justificar o registro. O horário gravado é o do registro no sistema. Inclua na justificativa o horário real se conhecido. Em Auditoria, o superadministrador pode pesquisar o nome, a sala ou a justificativa e consultar os detalhes da operação.
+
+## Retirada manual para serviços
+
+Em Monitoramento de chaves ou no Dashboard, gestores e superadministradores podem selecionar uma chave disponível e clicar em Retirada manual. Selecione um funcionário ativo ou informe o nome do prestador externo, registre o motivo e confirme. O prazo segue as regras do ambiente. A chave permanece em uso até a devolução. Para prestadores externos, abra a mesma chave, escolha Registrar devolução, confira quem entregou a chave e confirme o recebimento físico. O histórico contém o motivo e a auditoria identifica quem registrou a operação.
+
+A migração manual.sql roda automaticamente em setup e seed. Se o usuário da aplicação tiver privilégios reduzidos, o proprietário deve executar manual.sql uma vez no banco antes do deploy.

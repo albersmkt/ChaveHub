@@ -1,6 +1,7 @@
 import { db, hash } from './db.js'
 import { readFileSync } from 'node:fs'
 await db.unsafe(readFileSync('schema.sql', 'utf8'))
+await db.unsafe(readFileSync('manual.sql', 'utf8'))
 const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env
 if (ADMIN_EMAIL && ADMIN_PASSWORD && ADMIN_PASSWORD.length >= 12)
   await db`insert into chavehub.admin_users values(${ADMIN_EMAIL.trim().toLowerCase()},'Administrador','Superadministrador',${hash(ADMIN_PASSWORD)},true) on conflict do nothing`

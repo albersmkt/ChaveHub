@@ -92,6 +92,42 @@ export default async function handler(
       async function log(entity, before, after, reason = '') {
         await sql`insert into audit_logs(actor,action,entity,before_data,after_data,reason) values(${actor},${a},${String(entity)},${before ? sql.json(before) : null},${after ? sql.json(after) : null},${reason})`
       }
+      async function checkout(
+        key: string,
+        code: string | null,
+        holder: string,
+        purpose: string | null = null,
+      ) {
+        return await sql`insert into transactions(key,employee,holder,room,place,label,shift,due,purpose,issued_by)
+ select k.code,${code},${holder},r.code,r.name,k.name,
+ coalesce((select name from shifts where date_trunc('minute',localtimestamp)::time between start_at and end_at limit 1),'Fora de turno'),
+ least(now()+make_interval(mins=>coalesce(r.minutes,s.minutes)),(current_date+s.deadline + case when localtime>s.deadline then interval '1 day' else interval '0' end)::timestamptz)+make_interval(mins=>s.grace),${purpose},${purpose ? actor : null}
+ from keys k join rooms r on k.room=r.code cross join settings s where k.code=${key} and k.state='Disponível' and r.active for share of k,r on conflict do nothing returning *`
+      }
+      if (a === 'manual') {
+        check(manage, deny)
+        const purpose = str(b.purpose)
+        let holder = str(b.holder)
+        if (code) {
+          const [employee] =
+            await sql`select name from employees where code=${code} and active for share`
+          check(employee, 'Escolha um funcionário ativo.')
+          holder = employee.name
+        }
+        check(
+          holder && holder.length <= 120 && purpose && purpose.length <= 300,
+          'Informe o responsável e o motivo da retirada.',
+        )
+        const [movement] = await checkout(
+          str(b.key),
+          code || null,
+          holder,
+          purpose,
+        )
+        check(movement, 'Chave indisponível. Confira a situação da sala.')
+        await log('Movimento ' + movement.id, null, movement, purpose)
+        return { success: true }
+      }
       if (['identify', 'move', 'pin'].includes(a)) {
         check(typeof code === 'string' && /^\d{5}$/.test(code), deny)
         const [e] =
@@ -138,12 +174,7 @@ export default async function handler(
             ;[m] =
               await sql`update transactions set finished=now(),returned_by=${code} where id=${item.id} and key=${key} and employee=${code} and finished is null returning *`
           } else {
-            ;[m] =
-              await sql`insert into transactions(key,employee,holder,room,place,label,shift,due)
- select k.code,${code},${e.name},r.code,r.name,k.name,
- coalesce((select name from shifts where date_trunc('minute',localtimestamp)::time between start_at and end_at limit 1),'Fora de turno'),
- least(now()+make_interval(mins=>coalesce(r.minutes,s.minutes)),(current_date+s.deadline + case when localtime>s.deadline then interval '1 day' else interval '0' end)::timestamptz)+make_interval(mins=>s.grace)
- from keys k join rooms r on k.room=r.code cross join settings s where k.code=${key} and k.state='Disponível' and r.active for share of k,r on conflict do nothing returning *`
+            ;[m] = await checkout(key, code, e.name)
           }
           check(
             m,
@@ -246,11 +277,21 @@ export default async function handler(
         } else if (b.op === 'close') {
           check(!old.finished, 'Esta devolução já foi registrada.')
           check(b.received === 'yes', 'Confirme o recebimento da chave física.')
-          ;[changed] =
-            await sql`update transactions t set finished=now(), returned_by=e.code from employees e where t.id=${b.id} and e.code=${code} and (e.active or e.code=t.employee) returning t.*`
+          if (!old.employee) {
+            const delivered = str(b.delivered)
+            check(
+              delivered && delivered.length <= 120,
+              'Informe quem entregou a chave.',
+            )
+            ;[changed] =
+              await sql`update transactions set finished=now(),returned_name=${delivered} where id=${b.id} returning *`
+          } else {
+            ;[changed] =
+              await sql`update transactions t set finished=now(), returned_by=e.code from employees e where t.id=${b.id} and e.code=${code} and (e.active or e.code=t.employee) returning t.*`
+          }
           check(changed, 'Selecione quem entregou a chave.')
         } else {
-          check(root, deny)
+          check(root && old.employee, deny)
           ;[changed] =
             await sql`update transactions set employee=e.code,holder=e.name from employees e where e.code=${code} and id=${b.id} returning transactions.*`
         }
