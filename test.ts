@@ -114,7 +114,11 @@ test('Fluxo completo em banco isolado', async (ctx) => {
       })
     ).error,
   )
+  const removeRoom = (code, name, keys) =>
+    api('deleteRoom', { code, name, keys, confirm: true })
+  assert.match((await removeRoom('R', 'Sala', ['A', 'B'])).error, /em uso/)
   assert.ok((await api('move', back)).success)
+  assert.match((await removeRoom('R', 'Sala', ['A', 'B'])).error, /histórico/)
   assert.ok((await api('move', back)).error)
   assert.ok(
     (await api('adjust', { op: 'correct', id: m.id, code: '00002' })).error,
@@ -169,6 +173,31 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   const after = await api('dashboard')
   assert.equal(after.rooms.find((x) => x.code === '1').description, 'Aulas')
   assert.equal(after.keys.filter((x) => numbers.includes(x.room)).length, 29)
+  assert.ok(
+    (await api('deleteRoom', { code: '29', name: 'Sala 29', keys: ['29'] }))
+      .error,
+  )
+  assert.match((await removeRoom('29', 'Sala 29', [])).error, /mudou/)
+  assert.deepEqual(await removeRoom('29', 'Sala 29', ['29']), {})
+  seed()
+  const deleted = await api('dashboard')
+  assert.ok(
+    !deleted.rooms.some((x) => x.code === '29') &&
+      !deleted.keys.some((x) => x.room === '29'),
+  )
+  assert.equal(deleted.logs[0].before_data.keys[0].code, '29')
+  assert.deepEqual(
+    await save('rooms', { code: 'X', name: 'Vazia', active: true }),
+    {},
+  )
+  assert.deepEqual(await removeRoom('X', 'Vazia', []), {})
+  assert.deepEqual(
+    await api('incident', {
+      row: { key: '28', kind: 'Teste', notes: 'Teste' },
+    }),
+    {},
+  )
+  assert.match((await removeRoom('28', 'Sala 28', ['28'])).error, /ocorrências/)
   const viewer = {
     name: 'Viewer',
     email: 'v@example.org',
@@ -178,6 +207,7 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   }
   assert.deepEqual(await save('admin_users', viewer), {})
   await api('login', viewer)
+  assert.ok((await removeRoom('27', 'Sala 27', ['27'])).error)
   assert.ok((await save('employees', rows[0])).error)
   assert.equal((await api('dashboard')).logs.length, 0)
   await api('logout')

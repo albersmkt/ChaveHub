@@ -539,6 +539,22 @@ export default function Admin() {
                             Editar
                           </button>
                         )}
+                        {p === 4 && (
+                          <button
+                            className="link deleteRoom"
+                            onClick={() =>
+                              open({
+                                title: 'Excluir sala?',
+                                remove: found[i],
+                                keys: d.keys
+                                  .filter((k) => k.room === found[i].code)
+                                  .map((k) => k.code),
+                              })
+                            }
+                          >
+                            Excluir
+                          </button>
+                        )}
                         {[3, 4, 5].includes(p) && (
                           <button
                             className="link"
@@ -604,6 +620,45 @@ export default function Admin() {
             </button>
             <h2>{modal.title}</h2>
             {warning}
+            {modal.remove && (
+              <div className="box">
+                <strong>
+                  {modal.remove.name} · Código {modal.remove.code}
+                </strong>
+                <p>
+                  {modal.keys.length
+                    ? 'Também serão excluídas as chaves de código ' +
+                      modal.keys.join(', ') +
+                      '.'
+                    : 'Não há chaves vinculadas.'}
+                </p>
+                <p>
+                  Esta ação é permanente. Salas com histórico só podem ser
+                  inativadas.
+                </p>
+                <button
+                  className="deleteRoom"
+                  disabled={busy}
+                  onClick={() =>
+                    run('deleteRoom', {
+                      code: modal.remove.code,
+                      name: modal.remove.name,
+                      keys: modal.keys,
+                      confirm: true,
+                    })
+                  }
+                >
+                  Excluir definitivamente
+                </button>
+                <button
+                  className="link"
+                  disabled={busy}
+                  onClick={() => open(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
             {modal.flow && (
               <Flow
                 assisted

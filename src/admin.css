@@ -221,3 +221,11 @@ article .box {
     break-inside: avoid;
   }
 }
+.admin button.deleteRoom {
+  background: #b42318;
+  color: white;
+}
+.admin button.link.deleteRoom {
+  background: transparent;
+  color: #b42318;
+}

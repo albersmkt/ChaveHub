@@ -38,3 +38,5 @@ Consulte o e-mail e senha locais no arquivo privado `.env`. Para reiniciar, suba
 ## Salas 1 a 29
 
 Após a instalação, o build de produção executa `npm run seed`. Para reproduzir no banco local, execute o mesmo comando após `npm run setup`. A carga inicial cria salas numeradas com descrição em branco, preserva cadastros existentes e adiciona uma chave principal aos ambientes ativos que ainda não possuem chaves. A posição física fica em branco para conferência. Um registro de conclusão na auditoria impede que novas publicações repitam a carga.
+
+Gestores e superadministradores podem excluir uma sala e todas as suas chaves em Salas e ambientes → Excluir. Movimentações ou ocorrências impedem a exclusão. Nesse caso, use Editar e desmarque Ativo. A exclusão fica na auditoria. Se já usa o papel opcional chavehub_app, reaplique privileges.sql como proprietário para conceder a permissão de exclusão.

@@ -170,7 +170,9 @@ export default async function handler(
           employees: manage
             ? await sql`select code,name,email,job,sector,active,created from employees order by name`
             : [],
-          rooms: manage ? await sql`select * from rooms order by case when code ~ '^[0-9]+$' then code::numeric end, name` : [],
+          rooms: manage
+            ? await sql`select * from rooms order by case when code ~ '^[0-9]+$' then code::numeric end, name`
+            : [],
           incidents: await sql`select * from incidents order by id desc`,
           admin_users: root
             ? await sql`select email,name,role,active from admin_users`
@@ -187,6 +189,40 @@ export default async function handler(
         return {}
       }
       check(manage, deny)
+      if (a === 'deleteRoom') {
+        check(
+          str(code) && Array.isArray(b.keys) && b.confirm === true,
+          'Confirme a exclusão.',
+        )
+        const [room] =
+          await sql`select * from rooms where code=${code} for update`
+        check(room, 'Sala não encontrada. Atualize a lista.')
+        const keys =
+          await sql`select * from keys where room=${code} order by code for update`
+        const codes = keys.map((k) => k.code)
+        check(
+          room.name === b.name &&
+            JSON.stringify([...codes].sort()) === JSON.stringify(b.keys.sort()),
+          'O cadastro mudou. Feche e confira os dados novamente.',
+        )
+        const [history] =
+          await sql`select count(*) as total, bool_or(finished is null) as pending
+          from transactions where room=${code} or key=any(${codes}::text[])`
+        check(
+          !history.pending,
+          'Há uma chave em uso. Registre a devolução antes de inativar a sala.',
+        )
+        const incidents =
+          await sql`select 1 from incidents where key=any(${codes}::text[]) limit 1`
+        check(
+          Number(history.total) === 0 && !incidents.length,
+          'Há movimentações ou ocorrências registradas. Para preservar o histórico, use Editar e desmarque Ativo.',
+        )
+        await sql`delete from keys where room=${code}`
+        await sql`delete from rooms where code=${code}`
+        await log('rooms/' + code, { room, keys }, null)
+        return {}
+      }
       if (a === 'reset') {
         const activation = randomBytes(8).toString('hex')
         check(
