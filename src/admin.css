@@ -463,16 +463,131 @@ aside button svg {
   }
 }
 
-.roomActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 155px;
-}
-.roomCatalog td:last-child {
-  width: 320px;
-}
 .roomContents {
   overflow-wrap: anywhere;
+}
+.admin main:has(.roomCatalog) {
+  padding: 16px 20px;
+  gap: 14px;
+}
+.roomCatalog.box {
+  padding: 14px;
+  gap: 12px;
+  container-type: inline-size;
+  min-width: 0;
+}
+.roomCatalog > .tools > input {
+  max-width: 440px;
+  padding: 10px 12px;
+}
+.roomCatalog > .tools > button {
+  margin-left: auto;
+  padding: 10px 14px;
+}
+.roomCount {
+  margin-right: 6px;
+}
+.roomTables {
+  overflow: auto;
+  max-height: calc(100dvh - 172px);
+}
+.roomTables.paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.roomTables .scroll {
+  max-height: none;
+  overflow: visible;
+}
+.roomTables :is(td, th) {
+  min-width: 0;
+  max-width: none;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+.roomTables th {
+  padding-block: 10px;
+  white-space: nowrap;
+}
+.roomTables td:nth-child(2) {
+  font-weight: 650;
+}
+.roomTables tbody tr:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.roomActions {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.roomTables :is(td, th):last-child {
+  width: 1%;
+}
+.admin .roomActions button {
+  font-size: 13px;
+  padding: 5px 7px;
+  gap: 5px;
+  min-height: 32px;
+  border-radius: 7px;
+}
+.roomActions button svg {
+  width: 16px;
+  height: 16px;
+}
+.roomActions .link:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.roomTables.paired .roomActions span {
+  display: none;
+}
+.roomTables.paired :is(td, th) {
+  padding-inline: 5px;
+  font-size: 13px;
+}
+.roomTables.paired td {
+  padding-block: 2px;
+}
+.roomTables.paired table {
+  border: 1px solid var(--line);
+}
+.roomTables.paired .roomActions button {
+  min-width: 32px;
+}
+@container (max-width:980px) {
+  .roomActions span {
+    display: none;
+  }
+  .roomActions button {
+    min-width: 34px;
+  }
+}
+@container (max-width:640px) {
+  .roomTables table {
+    min-width: 615px;
+  }
+  .roomTables {
+    max-height: none;
+  }
+  .roomCount {
+    display: none;
+  }
+  .roomCatalog > .tools > input {
+    max-width: none;
+    min-width: 100%;
+  }
+  .roomCatalog > .tools > button {
+    width: 100%;
+  }
+}
+@media (max-width: 650px) {
+  .admin main:has(.roomCatalog) {
+    padding: 10px;
+    gap: 8px;
+  }
+  .roomCatalog.box {
+    padding: 10px;
+  }
 }

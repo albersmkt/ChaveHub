@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { KeyRound, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { KeyRound, Plus, Pencil, Trash2, History } from 'lucide-react'
 import { status, Table } from './reports'
 
 function roomKeys(d, room) {
@@ -19,6 +19,15 @@ function roomKeys(d, room) {
 }
 export default function Rooms({ d, open }) {
   const [query, setQuery] = useState('')
+  const catalog = useRef<HTMLElement>(null)
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setWide(entry.contentRect.width >= 1240),
+    )
+    observer.observe(catalog.current!)
+    return () => observer.disconnect()
+  }, [])
   const filter = query.trim().toLowerCase()
   const matches = (row) =>
     Object.values(row).some(
@@ -27,9 +36,17 @@ export default function Rooms({ d, open }) {
   const groups = d.rooms
     .map((room) => ({ room, keys: roomKeys(d, room) }))
     .filter(({ room, keys }) => matches(room) || keys.some(matches))
+  const middle = Math.ceil(groups.length / 2)
+  const sections =
+    wide && groups.length > 1
+      ? [groups.slice(0, middle), groups.slice(middle)]
+      : [groups]
   return (
-    <section className="box roomCatalog">
+    <section ref={catalog} className="box roomCatalog">
       <div className="tools">
+        <strong className="roomCount">
+          {groups.length} {groups.length === 1 ? 'sala' : 'salas'}
+        </strong>
         <input
           type="search"
           placeholder="Buscar sala, chave ou posição"
@@ -48,61 +65,81 @@ export default function Rooms({ d, open }) {
           Cadastrar sala
         </button>
       </div>
-      <Table
-        rows={groups.map(({ room, keys }) => ({
-          Código: room.code,
-          Nome: room.name,
-          Chaves: keys.map((k) => k.code).join(', ') || 'Sem chave',
-          Tipo: room.kind,
-          Local: room.location,
-          Status: room.active ? 'Ativo' : 'Inativo',
-        }))}
-        actions={(i) => {
-          const { room, keys } = groups[i]
-          return (
-            <div className="roomActions">
-              <button
-                onClick={() =>
-                  open({ row: room, edit: true, title: 'Editar sala' })
-                }
-              >
-                Editar
-              </button>
-              <button
-                className="link deleteRoom"
-                onClick={() =>
-                  open({
-                    remove: room,
-                    title: 'Excluir ' + room.name + '?',
-                    keys: keys.map((k) => k.code),
-                  })
-                }
-              >
-                Excluir
-              </button>
-              <button
-                className="link"
-                onClick={() =>
-                  open({
-                    history: { field: 'room', value: room.code },
-                    title: room.name,
-                  })
-                }
-              >
-                Histórico
-              </button>
-              <button
-                className="link"
-                onClick={() =>
-                  open({ roomCode: room.code, title: 'Chaves · ' + room.name })
-                }
-              >
-                Chaves
-              </button>
-            </div>
-          )
-        }}
-      />
+      <div className={sections.length > 1 ? 'roomTables paired' : 'roomTables'}>
+        {sections.map((section, index) => (
+          <Table
+            key={index}
+            rows={section.map(({ room, keys }) => ({
+              Código: room.code,
+              Nome: room.name,
+              Chaves: keys.map((k) => k.code).join(', ') || 'Sem chave',
+              Tipo: room.kind,
+              Local: room.location,
+              Status: room.active ? 'Ativo' : 'Inativo',
+            }))}
+            actions={(i) => {
+              const { room, keys } = section[i]
+              return (
+                <div className="roomActions">
+                  <button
+                    aria-label="Editar"
+                    title="Editar"
+                    onClick={() =>
+                      open({ row: room, edit: true, title: 'Editar sala' })
+                    }
+                  >
+                    <Pencil aria-hidden="true" />
+                    <span>Editar</span>
+                  </button>
+                  <button
+                    aria-label="Excluir"
+                    title="Excluir"
+                    className="link deleteRoom"
+                    onClick={() =>
+                      open({
+                        remove: room,
+                        title: 'Excluir ' + room.name + '?',
+                        keys: keys.map((k) => k.code),
+                      })
+                    }
+                  >
+                    <Trash2 aria-hidden="true" />
+                    <span>Excluir</span>
+                  </button>
+                  <button
+                    aria-label="Histórico"
+                    title="Histórico"
+                    className="link"
+                    onClick={() =>
+                      open({
+                        history: { field: 'room', value: room.code },
+                        title: room.name,
+                      })
+                    }
+                  >
+                    <History aria-hidden="true" />
+                    <span>Histórico</span>
+                  </button>
+                  <button
+                    aria-label="Chaves"
+                    title="Chaves"
+                    className="link"
+                    onClick={() =>
+                      open({
+                        roomCode: room.code,
+                        title: 'Chaves · ' + room.name,
+                      })
+                    }
+                  >
+                    <KeyRound aria-hidden="true" />
+                    <span>Chaves</span>
+                  </button>
+                </div>
+              )
+            }}
+          />
+        ))}
+      </div>
     </section>
   )
 }
