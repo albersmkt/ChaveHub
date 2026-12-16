@@ -101,7 +101,7 @@ export function Flow({
         set(1)
       } else if (step === 1) set(2)
       else {
-        await api('move', { ...data, reports })
+        await api('move', back ? { ...data, reports } : data)
         set(3)
       }
     } catch (e: any) {
@@ -263,7 +263,8 @@ export function Flow({
                   )
                 })}
               </div>
-              {step === 2 &&
+              {back &&
+                step === 2 &&
                 rooms.map(([room, place], index) => (
                   <fieldset key={room} className="roomReport" disabled={busy}>
                     <legend>{place} · Houve alguma ocorrência?</legend>

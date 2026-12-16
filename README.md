@@ -65,7 +65,7 @@ A migração manual.sql roda automaticamente em setup e seed. Se o usuário da a
 
 ## Ocorrências nas salas
 
-Na revisão da retirada ou devolução, cada sala começa com **Não** selecionado. Se houver um problema, escolha **Sim** e descreva o que aconteceu em até 1.000 caracteres. A confirmação salva o relato junto com a movimentação. O prazo de dois minutos continua valendo.
+Na revisão da devolução, cada sala começa com **Não** selecionado. Se houver um problema, escolha **Sim** e descreva o que aconteceu em até 1.000 caracteres. A confirmação salva o relato junto com a movimentação. O prazo de dois minutos continua valendo.
 
 Operadores, gestores e superadministradores podem clicar no alerta no topo do painel para ver as pendências. No monitoramento, um triângulo identifica as salas com relatos pendentes. Clique na sala para ler o relato. Após solucionar o problema, use **Marcar como resolvida**. O histórico em **Ocorrências** preserva o relato e registra quem resolveu e quando. A ocorrência por si só mantém a disponibilidade da chave inalterada.
 

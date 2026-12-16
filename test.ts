@@ -357,21 +357,38 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   )
   const reportMove = { ...out, items: [{ code: '3' }, { code: '4' }] }
   const report = { room: '4', notes: 'Cadeira quebrada e cabo solto' }
+  const initial = await api('dashboard')
+  assert.match(
+    (await api('move', { ...reportMove, reports: [report] }, false)).error,
+    /somente na devolução/,
+  )
+  assert.equal((await api('dashboard')).moves.length, initial.moves.length)
+  assert.ok((await api('move', reportMove, false)).success)
   const beforeReports = await api('dashboard')
+  assert.equal(beforeReports.incidents.length, initial.incidents.length)
+  const returning = {
+    direction: 'back',
+    code: out.code,
+    items: reportMove.items.map(({ code }) => ({
+      code,
+      id: beforeReports.moves.find((m) => m.key === code && !m.finished).id,
+    })),
+  }
+
   for (const invalid of [
     { ...report, notes: '  ' },
     { ...report, room: '5' },
     { ...report, notes: 'x'.repeat(1001) },
   ]) {
     assert.ok(
-      (await api('move', { ...reportMove, reports: [invalid] }, false)).error,
+      (await api('move', { ...returning, reports: [invalid] }, false)).error,
     )
   }
   const unchanged = await api('dashboard')
   assert.equal(unchanged.moves.length, beforeReports.moves.length)
   assert.equal(unchanged.incidents.length, beforeReports.incidents.length)
   assert.ok(
-    (await api('move', { ...reportMove, reports: [report] }, false)).success,
+    (await api('move', { ...returning, reports: [report] }, false)).success,
   )
   const reported = await api('dashboard')
   const issue = reported.incidents[0]
@@ -379,7 +396,8 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   assert.equal(issue.key, '4')
   assert.equal(issue.actor, out.code)
   assert.equal(issue.place, 'Sala 4')
-  assert.equal(issue.kind, 'Na retirada')
+  assert.equal(issue.kind, 'Na devolução')
+  assert.equal(issue.movement, returning.items[1].id)
   assert.equal(issue.notes, report.notes)
   assert.equal(issue.resolved_at, null)
   assert.ok((await api('resolveIncident', { id: issue.id }, false)).error)
@@ -391,17 +409,6 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     describeLog(received.logs[0], new Map()).title,
     'Ocorrência resolvida',
   )
-  const returnReport = {
-    direction: 'back',
-    code: out.code,
-    items: [{ code: '4', id: issue.movement }],
-    reports: [report],
-  }
-  assert.ok((await api('move', returnReport, false)).success)
-  const secondIssue = (await api('dashboard')).incidents[0]
-  assert.equal(secondIssue.kind, 'Na devolução')
-  assert.equal(secondIssue.movement, issue.movement)
-  assert.equal(secondIssue.resolved_at, null)
   const viewer = {
     name: 'Viewer',
     email: 'v@example.org',
@@ -411,7 +418,10 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   }
   assert.deepEqual(await save('admin_users', viewer), {})
   await api('login', viewer)
-  assert.ok((await api('resolveIncident', { id: secondIssue.id })).error)
+  assert.match(
+    (await api('resolveIncident', { id: issue.id })).error,
+    /não autorizado/,
+  )
   assert.ok((await api('counterCode')).error)
   assert.ok((await api('manual', manual)).error)
   assert.ok((await removeRoom('27', 'Sala 27', ['27'])).error)

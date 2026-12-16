@@ -198,6 +198,10 @@ export default async function handler(
         )
         const reports = b.reports ?? []
         check(Array.isArray(reports) && reports.length <= b.items.length)
+        check(
+          back || !reports.length,
+          'Registre ocorrências somente na devolução.',
+        )
         const notesByRoom = new Map<string, string>()
         for (const report of reports) {
           const notes = str(report?.notes)
@@ -228,7 +232,7 @@ export default async function handler(
           await log('Movimento ' + m.id, null, m)
           const notes = notesByRoom.get(m.room)
           if (notes) {
-            const kind = back ? 'Na devolução' : 'Na retirada'
+            const kind = 'Na devolução'
             const [incident] =
               await sql`insert into incidents(key,kind,notes,actor,movement)
               values(${m.key},${kind},${notes},${code},${m.id}) returning *`
