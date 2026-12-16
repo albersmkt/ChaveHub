@@ -657,8 +657,7 @@ header .themeButton {
   padding-left: calc(13px + 0.25em);
   font-variant-numeric: tabular-nums;
 }
-.access small,
-.scan p {
+.access small {
   opacity: 0.8;
 }
 .accessTime {
@@ -690,8 +689,8 @@ header .themeButton {
   margin: 0 auto 16px;
   border-radius: 16px;
 }
-.scan p {
-  margin-top: 8px;
+.scan h2 {
+  text-wrap: balance;
 }
 .digits {
   display: grid;

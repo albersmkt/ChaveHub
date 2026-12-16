@@ -61,9 +61,10 @@ export function Counter() {
               <img src={qr} alt="QR Code para abrir o portal do funcionário" />
             )}
             <h2>
-              {qr === 'failed' ? 'Abra no celular' : 'Escaneie com o celular'}
+              {qr === 'failed'
+                ? 'Não foi possível exibir o QR Code. Recarregue a página.'
+                : 'Escaneie o QR Code para retirar ou devolver chaves.'}
             </h2>
-            <p>{location.host}</p>
           </div>
           <div className="digits">
             <h1>
