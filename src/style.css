@@ -784,3 +784,45 @@ header .themeButton {
   border-radius: 8px;
   scroll-margin-bottom: 145px;
 }
+.portal footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  height: auto;
+  min-height: 70px;
+  padding-block: 12px;
+}
+.portal footer > span:first-child {
+  justify-self: start;
+}
+.portal footer > span:last-child {
+  justify-self: end;
+}
+.initiative {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.initiative strong {
+  display: block;
+}
+.dark .initiative img {
+  filter: brightness(0) invert(1);
+}
+@media (max-width: 800px) {
+  .portal footer {
+    grid-template-columns: auto auto;
+  }
+  .initiative {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-self: center;
+    font-size: 12px;
+  }
+  .initiative img {
+    width: 108px;
+    height: auto;
+  }
+}

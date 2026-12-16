@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="194 285 1386 349" fill="#003865">
+  <title>Inovação Registro</title>
+  <path d="M194 327h60v193h-60zM262 520V412a96 88 0 0 1 192 0v58h5v50h-21c-25 0-44-19-44-44v-64a36 35 0 0 0-72 0v108z"/>
+  <path fill-rule="evenodd" d="M459 422a101 99 0 1 0 202 0 101 99 0 1 0-202 0M518 422a42 42 0 1 0 84 0 42 42 0 1 0-84 0"/>
+  <path d="M666 327h60v127q0 9 7 9 5 0 8-10l21-73q15-54 79-54h14v52h-7q-21 0-27 20l-28 79q-14 44-61 44-66 0-66-76z"/>
+  <path id="a" fill-rule="evenodd" d="M897 326h28q88 0 88 83v114h-59v-24q-20 28-63 28c-47 0-79-23-79-63 0-41 33-62 84-62h29q17 0 29 6 0-35-43-35h-14zM954 441h-43q-39 0-39 23 0 23 34 23 48 0 48-46z"/>
+  <path d="M1161 327v49h-29c-73 0-73 97 0 97h19v50h-20q-20 0-35-6l-23 24h-47l39-39c-81-52-51-175 60-175zM1234 286h111v27h-111z"/>
+  <use href="#a" transform="translate(327 -5) scale(1.02 1.02)"/>
+  <path fill-rule="evenodd" d="M1369 425a105 103 0 1 0 210 0 105 103 0 1 0-210 0M1429 425a45 45 0 1 0 90 0 45 45 0 1 0-90 0"/>
+  <text x="1163" y="610" textLength="418" lengthAdjust="spacingAndGlyphs" font-family="Arial,sans-serif" font-size="93">Registro</text>
+</svg>

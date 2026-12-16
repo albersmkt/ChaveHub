@@ -435,6 +435,17 @@ function Portal() {
           <Building2 size={18} />
           Senac <em /> Patrimônio
         </span>
+        <div className="initiative">
+          <p>
+            Uma iniciativa do <strong>Comitê de Inovação</strong>
+          </p>
+          <img
+            src="/inovacao-registro.svg"
+            alt="Inovação Registro"
+            width="120"
+            height="30"
+          />
+        </div>
         <span>
           <i style={{ background: online ? '#16a34a' : '#dc2626' }} />
           {online ? 'Sistema online' : 'Sem conexão'}
