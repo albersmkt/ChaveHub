@@ -68,6 +68,21 @@ export function Flow({
     [error, E] = state(''),
     [busy, B] = state(false),
     [query, Q] = state('')
+  const [drafts, setDrafts] = state(new Map<string, string>())
+  const rooms = Array.from(
+    new Map(items.map((x) => [x.room, x.place])).entries(),
+  )
+  const reports = rooms
+    .filter(([room]) => drafts.has(room))
+    .map(([room]) => ({ room, notes: drafts.get(room)!.trim() }))
+  function report(room: string, notes?: string) {
+    setDrafts((old) => {
+      const next = new Map(old)
+      if (notes === undefined) next.delete(room)
+      else next.set(room, notes)
+      return next
+    })
+  }
   const back = direction === 'back',
     verb = back ? 'Devolução' : 'Retirada'
   async function submit(e) {
@@ -86,7 +101,7 @@ export function Flow({
         set(1)
       } else if (step === 1) set(2)
       else {
-        await api('move', data)
+        await api('move', { ...data, reports })
         set(3)
       }
     } catch (e: any) {
@@ -122,6 +137,13 @@ export function Flow({
         <>
           <CheckCircle2 size={52} color="#16a34a" />
           <h2>{verb + ' registrada com sucesso!'}</h2>
+          {reports.length > 0 && (
+            <p>
+              {reports.length === 1
+                ? 'Ocorrência enviada ao Patrimônio.'
+                : 'Ocorrências enviadas ao Patrimônio.'}
+            </p>
+          )}
           <button type="button" onClick={exit}>
             Concluir
           </button>
@@ -137,6 +159,7 @@ export function Flow({
               if (step) {
                 if (step === 1) {
                   I([])
+                  setDrafts(new Map())
                   Q('')
                 }
                 set(step - 1)
@@ -218,13 +241,20 @@ export function Flow({
                       <input
                         type="checkbox"
                         checked={selected}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          if (
+                            !e.target.checked &&
+                            !items.some(
+                              (other) => other !== x && other.room === x.room,
+                            )
+                          )
+                            report(x.room)
                           I(
                             e.target.checked
                               ? [...items, x]
                               : items.filter((y) => y !== x),
                           )
-                        }
+                        }}
                       />
                       <KeyRound aria-hidden="true" />
                       <i>{selected && <Check size={14} strokeWidth={3} />}</i>
@@ -233,6 +263,38 @@ export function Flow({
                   )
                 })}
               </div>
+              {step === 2 &&
+                rooms.map(([room, place], index) => (
+                  <fieldset key={room} className="roomReport" disabled={busy}>
+                    <legend>{place} · Houve alguma ocorrência?</legend>
+                    <div>
+                      {['Não', 'Sim'].map((label, i) => (
+                        <label key={label}>
+                          <input
+                            type="radio"
+                            name={'report' + index}
+                            checked={drafts.has(room) === Boolean(i)}
+                            onChange={() => report(room, i ? '' : undefined)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    {drafts.has(room) && (
+                      <label>
+                        O que aconteceu?
+                        <textarea
+                          required
+                          maxLength={1000}
+                          rows={3}
+                          value={drafts.get(room)}
+                          onChange={(e) => report(room, e.target.value)}
+                          placeholder="Ex. Uma cadeira quebrada e um cabo de rede solto."
+                        />
+                      </label>
+                    )}
+                  </fieldset>
+                ))}
             </>
           )}
           <div className={picking ? 'keyActions' : 'flowActions'}>
@@ -246,7 +308,13 @@ export function Flow({
                     : items.length + ' chaves selecionadas'}
               </span>
             )}
-            <button disabled={busy || (step > 0 && !items.length)}>
+            <button
+              disabled={
+                busy ||
+                (step > 0 && !items.length) ||
+                (step === 2 && reports.some((r) => !r.notes))
+              }
+            >
               {busy
                 ? 'Aguarde…'
                 : step === 2

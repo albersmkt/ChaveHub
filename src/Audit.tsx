@@ -136,10 +136,21 @@ export function describeLog(log, people: Map<string, string>) {
           : ''),
       changes(null, old.room),
     )
+  if (action === 'resolveIncident')
+    return entry(
+      'Ocorrência resolvida',
+      'Chave ' + entity + ' · ' + data.kind + ' — ' + data.notes,
+    )
   if (action === 'incident')
     return entry(
       'Ocorrência registrada',
-      'Chave ' + entity + ' · ' + data.kind + ' — ' + data.notes,
+      (data.place ? data.place + ' · ' : '') +
+        'Chave ' +
+        entity +
+        ' · ' +
+        data.kind +
+        ' — ' +
+        data.notes,
     )
   if (action === 'reset' || action === 'pin')
     return entry(

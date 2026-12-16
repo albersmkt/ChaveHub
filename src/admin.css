@@ -591,3 +591,31 @@ aside button svg {
     padding: 10px;
   }
 }
+.admin .reportAlert {
+  padding: 9px 12px;
+  font-size: 14px;
+  background: #fff1d4;
+  border: 1px solid #f5ad46;
+  color: #853b03;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.dark .admin .reportAlert {
+  background: #493217;
+  color: #ffdb91;
+}
+.roomTitle .reportFlag {
+  color: #b44b00;
+  width: 22px;
+  height: 22px;
+}
+.dark .roomTitle .reportFlag {
+  color: #ffbc54;
+}
+.reportDetail {
+  border-left: 4px solid var(--orange);
+  overflow-wrap: anywhere;
+}
+.reportDetail p {
+  white-space: pre-wrap;
+}

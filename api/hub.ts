@@ -123,8 +123,8 @@ export default async function handler(
         return {}
       }
       let actor = u?.email
-      async function log(entity, before, after, reason = '') {
-        await sql`insert into audit_logs(actor,action,entity,before_data,after_data,reason) values(${actor},${a},${String(entity)},${before ? sql.json(before) : null},${after ? sql.json(after) : null},${reason})`
+      async function log(entity, before, after, reason = '', action = a) {
+        await sql`insert into audit_logs(actor,action,entity,before_data,after_data,reason) values(${actor},${action},${String(entity)},${before ? sql.json(before) : null},${after ? sql.json(after) : null},${reason})`
       }
       async function checkout(
         key: string,
@@ -189,13 +189,27 @@ export default async function handler(
         check(back || b.direction === 'out')
         if (a === 'identify') {
           const options = back
-            ? await sql`select id,key as code,label as name,place from transactions where employee=${code} and finished is null`
-            : await sql`select k.code,k.name,r.name as place,k.slot from keys k join rooms r on k.room=r.code where r.active and k.state='Disponível' and not exists(select 1 from transactions where key=k.code and finished is null) order by case when r.code ~ '^[0-9]+$' then r.code::numeric end, r.name,k.code`
+            ? await sql`select id,key as code,label as name,place,room from transactions where employee=${code} and finished is null`
+            : await sql`select k.code,k.name,r.name as place,k.slot,k.room from keys k join rooms r on k.room=r.code where r.active and k.state='Disponível' and not exists(select 1 from transactions where key=k.code and finished is null) order by case when r.code ~ '^[0-9]+$' then r.code::numeric end, r.name,k.code`
           return { name: e.name, options }
         }
         check(
           Array.isArray(b.items) && b.items.length > 0 && b.items.length <= 100,
         )
+        const reports = b.reports ?? []
+        check(Array.isArray(reports) && reports.length <= b.items.length)
+        const notesByRoom = new Map<string, string>()
+        for (const report of reports) {
+          const notes = str(report?.notes)
+          check(
+            notes && notes.length <= 1000,
+            'Descreva a ocorrência em até 1.000 caracteres.',
+          )
+          check(
+            typeof report.room === 'string' && !notesByRoom.has(report.room),
+          )
+          notesByRoom.set(report.room, notes)
+        }
         for (const item of b.items.sort((x, y) =>
           String(x.code).localeCompare(y.code),
         )) {
@@ -212,7 +226,26 @@ export default async function handler(
             'Chave indisponível ou movimentação já concluída. Consulte novamente.',
           )
           await log('Movimento ' + m.id, null, m)
+          const notes = notesByRoom.get(m.room)
+          if (notes) {
+            const kind = back ? 'Na devolução' : 'Na retirada'
+            const [incident] =
+              await sql`insert into incidents(key,kind,notes,actor,movement)
+              values(${m.key},${kind},${notes},${code},${m.id}) returning *`
+            await log(
+              m.key,
+              null,
+              { ...incident, place: m.place },
+              '',
+              'incident',
+            )
+            notesByRoom.delete(m.room)
+          }
         }
+        check(
+          !notesByRoom.size,
+          'A sala da ocorrência mudou. Confira as chaves selecionadas.',
+        )
         return { success: true }
       }
       check(u, deny)
@@ -235,7 +268,12 @@ export default async function handler(
           rooms: manage
             ? await sql`select * from rooms order by case when code ~ '^[0-9]+$' then code::numeric end, name`
             : [],
-          incidents: await sql`select * from incidents order by id desc`,
+          incidents: operate
+            ? await sql`select i.*,coalesce(t.place,r.name) as place,coalesce(t.room,k.room) as room,e.name as reporter
+            from incidents i left join transactions t on t.id=i.movement
+            left join keys k on k.code=i.key left join rooms r on r.code=k.room
+            left join employees e on i.movement is not null and e.code=i.actor order by i.id desc`
+            : [],
           admin_users: root
             ? await sql`select email,name,role,active from admin_users`
             : [],
@@ -243,6 +281,15 @@ export default async function handler(
             ? await sql`select * from audit_logs order by id desc limit 500`
             : [],
         }
+      }
+      if (a === 'resolveIncident') {
+        check(operate && Number.isInteger(b.id), deny)
+        const [resolved] =
+          await sql`update incidents set resolved_at=now(),resolved_by=${actor}
+          where id=${b.id} and movement is not null and resolved_at is null returning *`
+        check(resolved, 'Ocorrência já resolvida ou não encontrada.')
+        await log(resolved.key, null, resolved)
+        return {}
       }
       if (a === 'incident') {
         check(operate && str(r.notes) && str(r.kind), deny)

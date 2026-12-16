@@ -105,7 +105,11 @@ const colors = {
   'Em uso': 'var(--status-amber)',
   Atrasada: 'var(--status-red)',
 }
-function Board({ d, open, full }) {
+function isPending(x) {
+  return x.movement != null && !x.resolved_at
+}
+function Board({ d, open, full, alerts }) {
+  const flagged = new Set(alerts.map((x) => x.room))
   const board = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = board.current
@@ -214,7 +218,14 @@ function Board({ d, open, full }) {
             <div className="roomTitle">
               <b>{k.place}</b>
               <span>
-                <KeyRound />
+                {flagged.has(k.room) ? (
+                  <TriangleAlert
+                    className="reportFlag"
+                    aria-label="Ocorrência pendente"
+                  />
+                ) : (
+                  <KeyRound />
+                )}
                 {k.code}
               </span>
             </div>
@@ -306,6 +317,7 @@ export default function Admin() {
     [q, Q] = useState(''),
     [menu, L] = useState(false),
     [busy, B] = useState(false)
+  const [pendingOnly, filterPending] = useState(false)
   const lock = useRef(false)
   async function refresh() {
     try {
@@ -386,11 +398,14 @@ export default function Admin() {
   const root = d.u.role === 'Superadministrador',
     manage = root || d.u.role === 'Gestor',
     operate = manage || d.u.role === 'Operador'
+  const alerts = d.incidents.filter(isPending)
   const table = modal?.table ?? tables[p],
     found =
       table && p !== 4
-        ? d[table].filter((x) =>
-            JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
+        ? d[table].filter(
+            (x) =>
+              (p !== 5 || !pendingOnly || isPending(x)) &&
+              JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
           )
         : []
   function values(x) {
@@ -415,10 +430,16 @@ export default function Admin() {
     if (p === 5)
       return {
         Data: date(x.created),
+        Sala: x.place,
         Chave: x.key,
         Tipo: x.kind,
         Observações: x.notes,
-        Autor: x.actor,
+        Autor: x.reporter ? x.reporter + ' (' + x.actor + ')' : x.actor,
+        Situação: !x.movement
+          ? 'Registrada'
+          : isPending(x)
+            ? 'Pendente'
+            : 'Resolvida por ' + x.resolved_by + ' em ' + date(x.resolved_at),
       }
     return { Email: x.email, Nome: x.name, Perfil: x.role, Status: active }
   }
@@ -477,6 +498,7 @@ export default function Admin() {
                 L(false)
                 if (i === 10) run('logout')
                 else {
+                  filterPending(false)
                   P(i)
                   Q('')
                   E('')
@@ -510,6 +532,27 @@ export default function Admin() {
             <Menu />
           </button>
           <h2>{pages[p]}</h2>
+          {alerts.length > 0 && (
+            <button
+              className="reportAlert"
+              onClick={() => {
+                P(5)
+                Q('')
+                filterPending(true)
+                M('')
+                E('')
+              }}
+            >
+              <TriangleAlert />
+              <span role="status">
+                {alerts.length === 1
+                  ? 'Ocorrência em ' + alerts[0].place
+                  : alerts.length +
+                    ' ocorrências pendentes · ' +
+                    alerts[0].place}
+              </span>
+            </button>
+          )}
           <small>
             {d.u.name} • {d.u.role}
           </small>
@@ -522,7 +565,7 @@ export default function Admin() {
             <X />
           </button>
         )}
-        {p < 2 && <Board d={d} open={open} full={!p} />}
+        {p < 2 && <Board d={d} open={open} full={!p} alerts={alerts} />}
         {p === 2 && (
           <div className="tools">
             {['out', 'back'].map((v) => (
@@ -550,6 +593,17 @@ export default function Admin() {
                 value={q}
                 onChange={(e) => Q(e.target.value)}
               />
+              {p === 5 && (
+                <button
+                  className="link"
+                  aria-pressed={pendingOnly}
+                  onClick={() => filterPending(!pendingOnly)}
+                >
+                  {pendingOnly
+                    ? 'Ver todas'
+                    : 'Ver pendentes (' + alerts.length + ')'}
+                </button>
+              )}
               <button
                 onClick={() =>
                   open({ row: { active: true }, title: 'Novo registro' })
@@ -588,7 +642,17 @@ export default function Admin() {
               rows={found.map(values)}
               actions={
                 p === 5
-                  ? null
+                  ? (i) =>
+                      isPending(found[i]) && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run('resolveIncident', { id: found[i].id })
+                          }
+                        >
+                          Marcar como resolvida
+                        </button>
+                      )
                   : (i) => (
                       <>
                         {found[i].email !== d.u.email && (
@@ -696,6 +760,24 @@ export default function Admin() {
               />
             )}
             {modal.import && <Import refresh={refresh} />}
+            {selectedKey &&
+              alerts
+                .filter((x) => x.room === selectedKey.room)
+                .map((x) => (
+                  <section className="box reportDetail" key={x.id}>
+                    <h3>Ocorrência pendente</h3>
+                    <small>
+                      {x.kind} · {date(x.created)} · {x.reporter || x.actor}
+                    </small>
+                    <p>{x.notes}</p>
+                    <button
+                      disabled={busy}
+                      onClick={() => run('resolveIncident', { id: x.id })}
+                    >
+                      Marcar como resolvida
+                    </button>
+                  </section>
+                ))}
             {manage &&
               selectedKey?.active &&
               selectedKey.state === 'Disponível' &&

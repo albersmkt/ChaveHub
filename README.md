@@ -62,3 +62,11 @@ Em Monitoramento de chaves, selecione a sala. Se a chave continua com o funcion�
 Em Monitoramento de chaves ou no Dashboard, gestores e superadministradores podem selecionar uma chave disponível e clicar em Retirada manual. Selecione um funcionário ativo ou informe o nome do prestador externo, registre o motivo e confirme. O prazo segue as regras do ambiente. A chave permanece em uso até a devolução. Para prestadores externos, abra a mesma chave, escolha Registrar devolução, confira quem entregou a chave e confirme o recebimento físico. O histórico contém o motivo e a auditoria identifica quem registrou a operação.
 
 A migração manual.sql roda automaticamente em setup e seed. Se o usuário da aplicação tiver privilégios reduzidos, o proprietário deve executar manual.sql uma vez no banco antes do deploy.
+
+## Ocorrências nas salas
+
+Na revisão da retirada ou devolução, cada sala começa com **Não** selecionado. Se houver um problema, escolha **Sim** e descreva o que aconteceu em até 1.000 caracteres. A confirmação salva o relato junto com a movimentação. O prazo de dois minutos continua valendo.
+
+Operadores, gestores e superadministradores podem clicar no alerta no topo do painel para ver as pendências. No monitoramento, um triângulo identifica as salas com relatos pendentes. Clique na sala para ler o relato. Após solucionar o problema, use **Marcar como resolvida**. O histórico em **Ocorrências** preserva o relato e registra quem resolveu e quando. A ocorrência por si só mantém a disponibilidade da chave inalterada.
+
+A atualização aplica `incidents.sql` durante a instalação e o build de produção. Para o perfil restrito de banco, reaplique `privileges.sql` após a migração.
