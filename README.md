@@ -13,7 +13,15 @@ Portal do funcionário em `/` e administração em `/admin`. React, TypeScript, 
 5. Entre em `/admin`. Remova `CHAVEHUB_SETUP`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` das variáveis da Vercel. Mantenha `DATABASE_URL`. Para reduzir privilégios, crie o usuário de banco `chavehub_app` pelo provedor, aplique `privileges.sql` como proprietário e use a URL desse usuário no runtime. Prefira o pool do provedor. Faça novo deploy e verifique o login. Para futuras migrações, use a conexão do proprietário em ambiente seguro.
 6. Cadastre os funcionários individualmente ou pelo modelo CSV, depois os ambientes. Ao salvar uma sala nova, a opção marcada cria a chave principal com o código da sala ou um código personalizado. Para salas sem chave, ative a opção ao editar. Em Salas e chaves, clique em Chaves na linha da sala para adicionar cópias, editar a situação de cada chave ou consultar o histórico. Crie usuários administrativos pessoais com o menor perfil necessário. Configure horários e teste retirada e devolução com uma chave de homologação. Baixe o QR Code no domínio definitivo. O funcionário pode instalar o portal pelo menu do navegador.
 
-O portal aceita somente o registro funcional de cinco dígitos. Quem souber o número de um funcionário ativo poderá registrar movimentações em nome dele. Recomenda-se restringir o acesso à rede da unidade. As senhas administrativas usam scrypt com salt aleatório. Sessões administrativas expiram em oito horas. O limite compartilhado por IP é de 45 tentativas por minuto. Avalie a capacidade se todos os aparelhos usam a mesma rede.
+## Código do balcão
+
+Em **Área administrativa → Código do balcão**, abra a janela dedicada em um monitor visível no Patrimônio. Operadores, gestores e superadministradores podem abrir `/codigo`. Mantenha o computador sob controle da equipe e renove o login quando a sessão administrativa expirar.
+
+O QR Code abre o portal em `/`. O funcionário digita os seis números do painel, escolhe a operação e informa o registro funcional de cinco dígitos. O código é compartilhado e muda a cada 30 segundos. Cada validação autoriza uma movimentação de uma ou mais chaves por até dois minutos. Concluir, encerrar ou recarregar a página exige nova validação. O atendimento assistido continua disponível no painel administrativo.
+
+O código pode ser repassado durante a validade. Confira a entrega física no balcão. Há um limite de 15 tentativas incorretas de código por IP por minuto. As tabelas de acesso são criadas por `presence.sql` durante a instalação e a atualização. Em instalações com usuário restrito, aplique também `privileges.sql` como proprietário.
+
+As senhas administrativas usam scrypt com salt aleatório. Sessões administrativas expiram em oito horas. O limite compartilhado por IP é de 45 tentativas por minuto. Avalie a capacidade se todos os aparelhos usam a mesma rede.
 
 ## Desenvolvimento local
 

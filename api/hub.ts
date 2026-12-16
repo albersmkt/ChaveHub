@@ -1,5 +1,5 @@
 import { db, hash, valid, digest } from '../db.js'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 class Failure extends Error {}
 function check(ok: any, msg = 'Dados inválidos. Confira os campos.') {
@@ -53,14 +53,20 @@ export default async function handler(
     const token = digest(
       req.headers.cookie?.match(/(?:^|; )ch=([a-f0-9]+)/)?.[1] || '',
     )
-    if (['login', 'identify', 'move'].includes(a)) {
+    let attemptId = ''
+    if (['login', 'identify', 'move', 'verifyCode'].includes(a)) {
       const ip = process.env.VERCEL
         ? req.headers['x-vercel-forwarded-for'] ||
           req.headers['x-forwarded-for']
         : req.socket.remoteAddress
+      const bucket = a === 'verifyCode' ? 'presence:' + ip : String(ip)
+      attemptId = digest(bucket)
       const [x] =
-        await db`insert into chavehub.attempts values(${digest(String(ip))},1,now()+interval '1 minute') on conflict(id) do update set n=case when attempts.until_at<now() then 1 else attempts.n+1 end,until_at=case when attempts.until_at<now() then excluded.until_at else attempts.until_at end returning n`
-      check(x.n <= 45, 'Muitas tentativas. Aguarde um minuto.')
+        await db`insert into chavehub.attempts values(${attemptId},1,now()+interval '1 minute') on conflict(id) do update set n=case when attempts.until_at<now() then 1 else attempts.n+1 end,until_at=case when attempts.until_at<now() then excluded.until_at else attempts.until_at end returning n`
+      check(
+        x.n <= (a === 'verifyCode' ? 15 : 45),
+        'Muitas tentativas. Aguarde um minuto.',
+      )
     }
     const result = await db.begin(async (sql: any) => {
       await sql`set local search_path=chavehub`
@@ -88,6 +94,34 @@ export default async function handler(
       const root = u?.role === 'Superadministrador',
         manage = root || u?.role === 'Gestor',
         operate = manage || u?.role === 'Operador'
+      if (a === 'counterCode') {
+        check(operate, deny)
+        const digits = String(randomInt(1000000)).padStart(6, '0')
+        // Uma única janela de 30 segundos para todos os monitores e instâncias.
+        const [current] =
+          await sql`insert into counter_code as c values(1,${digits},date_bin('30 seconds',statement_timestamp(),timestamptz 'epoch')+interval '30 seconds')
+          on conflict(id) do update set digits=case when c.expires>statement_timestamp() then c.digits
+          when c.digits=excluded.digits then lpad(((excluded.digits::int+1)%1000000)::text,6,'0') else excluded.digits end,
+          expires=greatest(c.expires,excluded.expires)
+          returning digits, floor(extract(epoch from expires-clock_timestamp())*1000)::int as remaining`
+        return current
+      }
+      if (a === 'verifyCode') {
+        const message =
+          'Código incorreto ou vencido. Confira o painel e tente novamente.'
+        check(typeof code === 'string' && /^\d{6}$/.test(code), message)
+        const pass = randomBytes(32).toString('hex')
+        const [issued] =
+          await sql`insert into portal_access select ${digest(pass)},clock_timestamp()+interval '2 minutes' from counter_code where digits=${code} and expires>clock_timestamp() returning token`
+        check(issued, message)
+        await sql`update attempts set n=greatest(0,n-1) where id=${attemptId}`
+        await sql`delete from portal_access where expires<=now()`
+        return { pass, validMs: 120000 }
+      }
+      if (a === 'endAccess') {
+        await sql`delete from portal_access where token=${digest(str(b.pass))}`
+        return {}
+      }
       let actor = u?.email
       async function log(entity, before, after, reason = '') {
         await sql`insert into audit_logs(actor,action,entity,before_data,after_data,reason) values(${actor},${a},${String(entity)},${before ? sql.json(before) : null},${after ? sql.json(after) : null},${reason})`
@@ -129,6 +163,19 @@ export default async function handler(
         return { success: true }
       }
       if (['identify', 'move'].includes(a)) {
+        if (!b.assisted) {
+          const key = digest(str(b.pass))
+          // A confirmação consome a autorização na mesma transação das chaves.
+          const [grant] =
+            a === 'move'
+              ? await sql`delete from portal_access where token=${key} and expires>clock_timestamp() returning token`
+              : await sql`select token from portal_access where token=${key} and expires>clock_timestamp()`
+          if (!grant)
+            return {
+              expired: true,
+              error: 'Acesso encerrado. Digite o código atual do painel.',
+            }
+        }
         check(typeof code === 'string' && /^\d{5}$/.test(code), deny)
         const [e] =
           await sql`select code,name from employees where code=${code} and active for update`

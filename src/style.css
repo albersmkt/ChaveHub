@@ -642,3 +642,91 @@ header .themeButton {
     color: #95f6d9;
   }
 }
+.access {
+  text-align: center;
+  line-height: 1.45;
+}
+.access svg:first-child {
+  align-self: center;
+}
+.access input {
+  text-align: center;
+  font-size: clamp(24px, 7vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  padding-left: calc(13px + 0.25em);
+  font-variant-numeric: tabular-nums;
+}
+.access small,
+.scan p {
+  opacity: 0.8;
+}
+.accessTime {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.accessTime + main {
+  padding-top: 8px;
+}
+.panel.counter {
+  width: min(1160px, 100%);
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+  padding: clamp(20px, 4vw, 60px);
+  gap: clamp(24px, 5vw, 76px);
+  text-align: center;
+  border-top: 6px solid var(--orange);
+}
+.scan img {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+}
+.scan p {
+  margin-top: 8px;
+}
+.digits {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+}
+.digits strong {
+  font-size: min(10vw, 134px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.025em;
+  line-height: 1.12;
+}
+.digits progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--orange);
+}
+.digits p {
+  font-size: clamp(18px, 2vw, 26px);
+}
+@media (max-width: 760px) {
+  .panel.counter {
+    grid-template-columns: 1fr;
+  }
+  .scan img {
+    max-width: 220px;
+  }
+  .digits {
+    gap: 14px;
+    grid-row: 1;
+  }
+  .digits strong {
+    font-size: 15vw;
+  }
+  .portal main:has(.access, .counter) {
+    padding: 16px;
+  }
+}

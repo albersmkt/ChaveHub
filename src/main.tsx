@@ -1,3 +1,4 @@
+import { Access, Counter } from './Presence'
 import React, { useState as state, useEffect, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -52,7 +53,14 @@ function Card({ back = false, choose }) {
     </button>
   )
 }
-export function Flow({ direction, exit, assisted = false }) {
+export function Flow({
+  direction,
+  exit,
+  goBack = exit,
+  assisted = false,
+  pass = '',
+  onExpired = () => {},
+}) {
   const [step, set] = state(0),
     [code, C] = state(''),
     [user, U] = state<any>({}),
@@ -68,7 +76,7 @@ export function Flow({ direction, exit, assisted = false }) {
     E('')
     B(true)
     try {
-      const data = { direction, code, assisted, items }
+      const data = { direction, code, assisted, items, pass }
       if (!navigator.onLine)
         throw Error(
           'Sem conexão. Movimentação não registrada. Tente novamente quando a conexão voltar.',
@@ -82,7 +90,8 @@ export function Flow({ direction, exit, assisted = false }) {
         set(3)
       }
     } catch (e: any) {
-      E(e.message)
+      if (e.expired) onExpired()
+      else E(e.message)
     } finally {
       B(false)
     }
@@ -131,7 +140,7 @@ export function Flow({ direction, exit, assisted = false }) {
                   Q('')
                 }
                 set(step - 1)
-              } else exit()
+              } else goBack()
             }}
           >
             <ArrowLeft /> Voltar
@@ -254,6 +263,34 @@ export function Flow({ direction, exit, assisted = false }) {
   )
 }
 function Portal() {
+  const [access, allow] = state<{ pass: string; until: number } | null>(null)
+  const [notice, tell] = state('')
+  const [seconds, remaining] = state(0)
+  function finish(message = '') {
+    D('')
+    allow(null)
+    tell(message)
+  }
+  function expire() {
+    finish('Acesso encerrado. Digite o código atual do painel.')
+  }
+  useEffect(() => {
+    if (!access) return
+    function tick() {
+      const left = Math.ceil((access!.until - Date.now()) / 1000)
+      if (left <= 0) expire()
+      else remaining(left)
+    }
+    tick()
+    const interval = setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    window.addEventListener('pageshow', tick)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('pageshow', tick)
+    }
+  }, [access])
   const [dir, D] = state(''),
     [online, O] = state(navigator.onLine)
   useEffect(() => {
@@ -273,9 +310,32 @@ function Portal() {
           <span>Área administrativa</span>
         </a>
       </header>
+      {access && (
+        <div className="accessTime">
+          Acesso válido por {Math.floor(seconds / 60)}min{' '}
+          {String(seconds % 60).padStart(2, '0')}s{' '}
+          <button
+            className="link"
+            onClick={() => {
+              api('endAccess', { pass: access.pass }).catch(() => {})
+              finish()
+            }}
+          >
+            Encerrar
+          </button>
+        </div>
+      )}
       <main>
-        {dir ? (
-          <Flow direction={dir} exit={() => D('')} />
+        {!access ? (
+          <Access onAccess={allow} notice={notice} />
+        ) : dir ? (
+          <Flow
+            direction={dir}
+            pass={access.pass}
+            onExpired={expire}
+            goBack={() => D('')}
+            exit={() => finish()}
+          />
         ) : (
           <section className="home">
             <h1>
@@ -315,7 +375,9 @@ function Portal() {
   )
 }
 createRoot(document.getElementById('root')!).render(
-  location.pathname.startsWith('/admin') ? (
+  location.pathname === '/codigo' ? (
+    <Counter />
+  ) : location.pathname.startsWith('/admin') ? (
     <Suspense fallback="Carregando…">
       <Admin />
     </Suspense>

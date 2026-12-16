@@ -11,4 +11,6 @@ grant update on chavehub.settings,chavehub.shifts to chavehub_app;
 grant insert,delete on chavehub.sessions to chavehub_app;
 grant insert on chavehub.audit_logs,chavehub.notifications,chavehub.incidents to chavehub_app;
 grant delete on chavehub.rooms,chavehub.keys to chavehub_app;
+grant insert,update on chavehub.counter_code to chavehub_app;
+grant insert,delete on chavehub.portal_access to chavehub_app;
 commit;

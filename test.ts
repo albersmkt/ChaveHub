@@ -26,7 +26,7 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   })
   await new Promise((resolve) => server.once('listening', resolve))
   let cookie = ''
-  async function api(action, data = {}, auth = true) {
+  async function request(action, data = {}, auth = true) {
     const res = await fetch(
       'http://127.0.0.1:' + (server.address() as any).port,
       {
@@ -42,6 +42,20 @@ test('Fluxo completo em banco isolado', async (ctx) => {
       cookie = res.headers.get('set-cookie')!.split(';')[0]
     return (await res.json()) as any
   }
+  let pass = ''
+  async function api(action, data = {}, auth = true) {
+    if (!['identify', 'move'].includes(action))
+      return request(action, data, auth)
+    if (!pass) {
+      const panel = await request('counterCode')
+      const access = await request('verifyCode', { code: panel.digits }, false)
+      assert.equal(access.validMs, 120000)
+      pass = access.pass
+    }
+    const result = await request(action, { ...data, pass }, auth)
+    if (result.success) pass = ''
+    return result
+  }
   assert.ok((await api('dashboard')).error)
   assert.deepEqual(
     await api('login', {
@@ -50,6 +64,17 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     }),
     {},
   )
+  assert.ok((await request('counterCode', {}, false)).error)
+  const panel = await request('counterCode')
+  assert.match(panel.digits, /^[0-9]{6}$/)
+  assert.ok(panel.remaining > 0 && panel.remaining <= 30000)
+  await db`update chavehub.counter_code set expires=now()-interval '1 second'`
+  assert.ok((await request('verifyCode', { code: panel.digits }, false)).error)
+  const fresh = await request('counterCode')
+  assert.notEqual(fresh.digits, panel.digits)
+  const expired = await request('verifyCode', { code: fresh.digits }, false)
+  assert.ok(expired.pass)
+  await db`update chavehub.portal_access set expires=now()-interval '1 second'`
   const save = (table, row) => api('save', { table, row })
   const rows = ['00001', '00002', '123'].map((code) => ({
     code,
@@ -88,8 +113,24 @@ test('Fluxo completo em banco isolado', async (ctx) => {
     ).error,
   )
   const out = { code: '00001', direction: 'out', items: [{ code: 'A' }] }
+  for (const action of ['identify', 'move']) {
+    assert.ok((await request(action, out, false)).expired)
+    assert.ok(
+      (await request(action, { ...out, pass: expired.pass }, false)).expired,
+    )
+    assert.ok((await request(action, { ...out, assisted: true }, false)).error)
+  }
+  assert.ok((await request('identify', { ...out, assisted: true })).options)
   assert.ok((await api('identify', { ...out, code: '123' })).error)
   assert.equal((await api('identify', out)).options.length, 2)
+  const canceled = pass
+  await request('endAccess', { pass }, false)
+  assert.ok(
+    (await request('identify', { ...out, pass: canceled }, false)).expired,
+  )
+  pass = ''
+  await api('identify', out, false)
+  const firstPass = pass
   const race = await Promise.all(
     rows.slice(0, 2).map(({ code }) => api('move', { ...out, code }, false)),
   )
@@ -97,6 +138,9 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   assert.ok(
     (await api('move', { ...out, items: [{ code: 'B' }, { code: 'Z' }] }))
       .error,
+  )
+  assert.ok(
+    (await request('identify', { ...out, pass: firstPass }, false)).expired,
   )
   const d = await api('dashboard')
   assert.equal(d.moves.length, 1)
@@ -320,6 +364,7 @@ test('Fluxo completo em banco isolado', async (ctx) => {
   }
   assert.deepEqual(await save('admin_users', viewer), {})
   await api('login', viewer)
+  assert.ok((await api('counterCode')).error)
   assert.ok((await api('manual', manual)).error)
   assert.ok((await removeRoom('27', 'Sala 27', ['27'])).error)
   assert.ok((await save('employees', rows[0])).error)

@@ -3,6 +3,7 @@ import Audit from './Audit'
 import { useState, useEffect, useRef } from 'react'
 import {
   LayoutDashboard,
+  QrCode,
   KeyRound,
   ArrowLeftRight,
   Users,
@@ -38,6 +39,7 @@ const pages = [
 ]
 const icons = [
   LayoutDashboard,
+  QrCode,
   KeyRound,
   ArrowLeftRight,
   Users,
@@ -448,6 +450,16 @@ export default function Admin() {
     >
       <aside className={menu ? 'show' : ''}>
         <Logo />
+        {operate && (
+          <button
+            onClick={() =>
+              window.open('/codigo', '_blank', 'noopener,noreferrer')
+            }
+          >
+            <QrCode />
+            Código do balcão
+          </button>
+        )}
         {pages.map((name, i) => {
           if (
             (!root && [7, 8, 9].includes(i)) ||

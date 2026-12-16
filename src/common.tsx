@@ -57,7 +57,8 @@ export async function api(action: string, data: any = {}) {
       'Sem resposta do servidor. Operação não confirmada. Verifique suas chaves antes de tentar novamente.',
     )
   }
-  if (result.error) throw Error(result.error)
+  if (result.error)
+    throw Object.assign(Error(result.error), { expired: result.expired })
   return result
 }
 export function Logo() {

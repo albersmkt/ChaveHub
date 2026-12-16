@@ -1,7 +1,10 @@
 {
   "framework": "vite",
   "buildCommand": "npm run vercel-build",
-  "rewrites": [{ "source": "/admin", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/codigo", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
